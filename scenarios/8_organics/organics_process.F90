@@ -21,7 +21,9 @@
 !> concentrations the program also gives what a CCN counter with a
 !> particle sizer would report: the critical dry diameter above which
 !> the particles number as many as the CCN, and the kappa that this
-!> diameter gives with the surface tension of water. The phase
+!> diameter gives with the surface tension of water. A further set of
+!> CCN concentrations lets the organic film dissolve in the growing
+!> droplet, each organic species with a solubility from its O:C. The phase
 !> separation and the CCN concentrations are also computed for two
 !> internal mixtures of the same particles, to show what the
 !> per-particle composition changes: every particle with the average dry
@@ -90,6 +92,24 @@ program process
   !> Names of the limits in the output variables.
   character(len=5), parameter :: FILM_NAME(N_FILM) = [ &
        character(len=5) :: "oc044", "oc067", "oc075"]
+  !> Number of solubility factors of the CCN concentrations with the
+  !> dissolving organic film.
+  integer, parameter :: N_SOL = 2
+  !> Factors on the solubility of the film-forming organic species (see
+  !> aero_data_spec_solubility() and
+  !> aero_particle_crit_est_solubility()): 1 is the relation of Kuwata
+  !> et al. (2013, Eq. 7) between the solubility and the O:C of pure
+  !> organic compounds as published; with 0.14 the effective surface
+  !> tension treatment reproduces the critical supersaturations of the
+  !> equilibrium model with liquid-liquid phase separation of
+  !> Ovadnevaite et al. (2017, Supplementary Table 3.3) for their
+  !> organic mixture of O:C 0.43 (4.5e-4 instead of 3.2e-3 volumes per
+  !> volume of water). Kuwata et al. give an uncertainty of about one
+  !> order of magnitude for their relation.
+  real(kind=dp), parameter :: SOL_FACTOR(N_SOL) = [1d0, 0.14d0]
+  !> Names of the solubility factors in the output variables.
+  character(len=6), parameter :: SOL_NAME(N_SOL) = [ &
+       character(len=6) :: "sol100", "sol014"]
   !> Inorganic species that form the salt for the phase separation
   !> (those missing from the aerosol data are skipped).
   character(len=AERO_NAME_LEN), parameter :: SALT_SPEC(5) = [ &
@@ -148,16 +168,17 @@ program process
        srhs(:), scs(:), scs_est(:), kappas(:), &
        diam_srh_dist(:,:), diam_sc_dist(:,:), diam_sc_est_dist(:,:), &
        diam_kappa_dist(:,:), entry_times(:), entry_srh_dist(:,:), &
-       scs_film(:,:)
+       scs_film(:,:), scs_sol(:,:)
   logical, allocatable :: is_mixed(:), is_separated(:), has_film(:,:)
   real(kind=dp) :: tot_org_part_mass_conc
-  integer :: i_ss, i_film
+  integer :: i_ss, i_film, i_sol
   real(kind=dp) :: crit_diam, ccn_kappa
   type(aero_state_t) :: mixed_aero_state
   integer :: i_mix
   real(kind=dp) :: srh_intmix, tot_org_mix_mass_conc
   real(kind=dp), allocatable :: mix_org_masses(:), mix_srhs(:), &
-       mix_kappas(:), mix_scs(:), mix_scs_est(:), mix_scs_film(:,:)
+       mix_kappas(:), mix_scs(:), mix_scs_est(:), mix_scs_film(:,:), &
+       mix_scs_sol(:,:)
   logical, allocatable :: mix_is_mixed(:), mix_is_separated(:), &
        mix_has_film(:,:)
   integer :: i_origin
@@ -192,7 +213,10 @@ program process
        stats_ccn_crit_diam(N_SS), stats_ccn_kappa(N_SS), &
        stats_ccn_est_crit_diam(N_SS), stats_ccn_est_kappa(N_SS), &
        stats_ccn_film_crit_diam(N_SS, N_FILM), &
-       stats_ccn_film_kappa(N_SS, N_FILM)
+       stats_ccn_film_kappa(N_SS, N_FILM), &
+       stats_ccn_sol_conc(N_SS, N_SOL), stats_ccn_sol_crit_diam(N_SS, N_SOL), &
+       stats_ccn_sol_kappa(N_SS, N_SOL), &
+       stats_mix_ccn_sol_conc(N_SS, N_SOL, N_MIX)
   type(stats_2d_t) :: stats_diam_o_c_dist, stats_diam_sec_frac_dist, &
        stats_diam_srh_dist, stats_diam_sc_dist, stats_diam_sc_est_dist, &
        stats_diam_kappa_dist, stats_entry_srh_dist
@@ -261,6 +285,11 @@ program process
              env_state=env_state)
 
         times(i_index) = time
+
+        ! ccn_est_* and ccn_film_* are the CCN with the organic film that
+        ! does not dissolve, whatever the run stored; the dissolving film
+        ! is computed for the factors of SOL_FACTOR (see llps_ccn below)
+        aero_data%est_solubility_factor = 0d0
 
         ! the organic species outside the organic-rich phase are
         ! dissolved in the aqueous phase: with the surface tension of
@@ -400,7 +429,7 @@ program process
         ! every particle (see llps_ccn below)
         call llps_ccn(aero_state, aero_data, env_state, org_masses, &
              is_mixed, srhs, is_separated, kappas, scs, scs_est, has_film, &
-             scs_film)
+             scs_film, scs_sol)
         call stats_1d_add_entry(stats_rel_humid, env_state%rel_humid, &
              i_index)
         if (tot_num_conc > 0d0) then
@@ -487,6 +516,23 @@ program process
                    ccn_kappa, i_index)
            end do
         end do
+        ! with the organic film that dissolves in the growing droplet, for
+        ! each solubility factor: CCN concentration, critical dry diameter
+        ! and the kappa derived from it
+        do i_sol = 1,N_SOL
+           do i_ss = 1,N_SS
+              call stats_1d_add_entry(stats_ccn_sol_conc(i_ss, i_sol), &
+                   sum(num_concs, mask=(scs_sol(:, i_sol) &
+                   <= CCN_SS(i_ss) / 100d0)), i_index)
+              call ccn_crit_diam_kappa(env_state, dry_diameters, num_concs, &
+                   scs_sol(:, i_sol), CCN_SS(i_ss) / 100d0, crit_diam, &
+                   ccn_kappa)
+              call stats_1d_add_entry(stats_ccn_sol_crit_diam(i_ss, i_sol), &
+                   crit_diam, i_index)
+              call stats_1d_add_entry(stats_ccn_sol_kappa(i_ss, i_sol), &
+                   ccn_kappa, i_index)
+           end do
+        end do
         diam_sc_dist = bin_grid_histogram_2d(diam_grid, dry_diameters, &
              sc_grid, scs, num_concs)
         call stats_2d_add(stats_diam_sc_dist, diam_sc_dist)
@@ -514,7 +560,8 @@ program process
                 MIX_SECTIONAL(i_mix), mixed_aero_state)
            call llps_ccn(mixed_aero_state, aero_data, env_state, &
                 mix_org_masses, mix_is_mixed, mix_srhs, mix_is_separated, &
-                mix_kappas, mix_scs, mix_scs_est, mix_has_film, mix_scs_film)
+                mix_kappas, mix_scs, mix_scs_est, mix_has_film, mix_scs_film, &
+                mix_scs_sol)
            if (.not. MIX_SECTIONAL(i_mix)) then
               call assert_msg(537120864, all((.not. mix_is_mixed) &
                    .or. (abs(mix_srhs - srh_intmix) < 1d-9)), &
@@ -548,6 +595,12 @@ program process
                  call stats_1d_add_entry( &
                       stats_mix_ccn_film_conc(i_ss, i_film, i_mix), &
                       sum(num_concs, mask=(mix_scs_film(:, i_film) &
+                      <= CCN_SS(i_ss) / 100d0)), i_index)
+              end do
+              do i_sol = 1,N_SOL
+                 call stats_1d_add_entry( &
+                      stats_mix_ccn_sol_conc(i_ss, i_sol, i_mix), &
+                      sum(num_concs, mask=(mix_scs_sol(:, i_sol) &
                       <= CCN_SS(i_ss) / 100d0)), i_index)
               end do
            end do
@@ -780,6 +833,26 @@ program process
              // CCN_SS_NAME(i_ss), dim_name="time", unit="1")
      end do
   end do
+  do i_sol = 1,N_SOL
+     do i_ss = 1,N_SS
+        call stats_1d_output_netcdf(stats_ccn_sol_conc(i_ss, i_sol), ncid, &
+             "ccn_sol_conc_" // SOL_NAME(i_sol) // "_" // CCN_SS_NAME(i_ss), &
+             dim_name="time", unit="m^{-3}")
+        call stats_1d_output_netcdf(stats_ccn_sol_crit_diam(i_ss, i_sol), &
+             ncid, "ccn_sol_crit_diam_" // SOL_NAME(i_sol) // "_" &
+             // CCN_SS_NAME(i_ss), dim_name="time", unit="m")
+        call stats_1d_output_netcdf(stats_ccn_sol_kappa(i_ss, i_sol), ncid, &
+             "ccn_sol_kappa_" // SOL_NAME(i_sol) // "_" // CCN_SS_NAME(i_ss), &
+             dim_name="time", unit="1")
+        do i_mix = 1,N_MIX
+           call stats_1d_output_netcdf( &
+                stats_mix_ccn_sol_conc(i_ss, i_sol, i_mix), ncid, &
+                "ccn_sol_conc_" // trim(MIX_NAME(i_mix)) // "_" &
+                // SOL_NAME(i_sol) // "_" // CCN_SS_NAME(i_ss), &
+                dim_name="time", unit="m^{-3}")
+        end do
+     end do
+  end do
   call stats_1d_output_netcdf(stats_srh_intmix, ncid, "srh_intmix", &
        dim_name="time", unit="1")
   do i_mix = 1,N_MIX
@@ -906,9 +979,19 @@ contains
   !! 2016; Song et al., 2017; Ham et al., 2019), in particles of one or
   !! two organic compounds (Song et al., 2018, 2020) and in mixtures
   !! with ammonium sulfate (Malek et al., 2023).
+  !!
+  !! Instead of such a limit, the film-forming organic species can
+  !! dissolve in the growing droplet, each with a solubility that
+  !! follows from its O:C (Kuwata et al., 2013), as in the kappa-Koehler
+  !! theory with solubility of Petters and Kreidenweis (2008); only the
+  !! undissolved organic matter forms the film
+  !! (aero_particle_crit_est_solubility). This is between the two limits
+  !! too, and it depends on the size of the particle: a larger particle
+  !! activates as a more dilute droplet, in which more of its organic
+  !! matter is dissolved. It is done for each factor of SOL_FACTOR.
   subroutine llps_ccn(aero_state, aero_data, env_state, org_masses, &
        is_mixed, srhs, is_separated, kappas, scs, scs_est, has_film, &
-       scs_film)
+       scs_film, scs_sol)
 
     !> Aerosol state.
     type(aero_state_t), intent(in) :: aero_state
@@ -940,8 +1023,13 @@ contains
     !> surface tension if it keeps the film and with the surface tension
     !> of water if not, for each limit of FILM_O_C (particle, limit) (1).
     real(kind=dp), allocatable, intent(inout) :: scs_film(:,:)
+    !> Critical supersaturation of each particle with the effective
+    !> surface tension of the organic film that dissolves in the growing
+    !> droplet, for each factor of SOL_FACTOR (particle, factor) (1).
+    real(kind=dp), allocatable, intent(inout) :: scs_sol(:,:)
 
-    integer :: n_part, i_part, i_salt, i_spec, i_film
+    integer :: n_part, i_part, i_salt, i_spec, i_film, i_sol
+    type(aero_data_t) :: aero_data_sol
     real(kind=dp), allocatable :: org_carbon_masses(:), salt_masses(:), &
          film_carbon_masses(:), film_o_cs(:)
     logical, allocatable :: film_spec(:)
@@ -1017,6 +1105,18 @@ contains
        has_film(:, i_film) = (film_carbon_masses > 0d0) &
             .and. (film_o_cs <= FILM_O_C(i_film))
        scs_film(:, i_film) = merge(scs_est, scs, has_film(:, i_film))
+    end do
+
+    ! the film on every particle, but of the organic matter that is not
+    ! dissolved: the solubility of the species takes the place of the
+    ! limit of the O:C
+    if (allocated(scs_sol)) deallocate(scs_sol)
+    allocate(scs_sol(n_part, N_SOL))
+    aero_data_sol = aero_data
+    do i_sol = 1,N_SOL
+       aero_data_sol%est_solubility_factor = SOL_FACTOR(i_sol)
+       scs_sol(:, i_sol) = aero_state_crit_rel_humids_est(aero_state, &
+            aero_data_sol, env_state) - 1d0
     end do
 
   end subroutine llps_ccn

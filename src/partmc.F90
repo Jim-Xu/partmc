@@ -436,6 +436,21 @@ contains
     !!   compute the critical supersaturations with it
     !!   (aero_particle_crit_rel_humid_est()). Without condensation it
     !!   does not change the run itself.
+    !! - \b est_solubility_factor (real, unit 1, optional, directly
+    !!   after \c est_delta_min or, without that line, after
+    !!   \c do_condensation and its parameters): if positive, the
+    !!   film-forming organic species of the EST treatment dissolve in
+    !!   the growing droplet, each with a solubility that follows from
+    !!   its O:C by the relation of Kuwata et al. (2013, Atmos. Chem.
+    !!   Phys. 13, 5309-5324, Eq. 7) times this factor
+    !!   (aero_data_spec_solubility(),
+    !!   aero_particle_crit_est_solubility()); only the undissolved
+    !!   part forms the film. The default is 0: the film does not
+    !!   dissolve. The value is written to the output files as
+    !!   \c aero_est_solubility_factor and used by the programs that
+    !!   process them; it does not change the run itself. The
+    !!   condensation with \c do_est does not include the solubility
+    !!   and stops if the factor is positive.
     !! - \b do_mosaic (logical): whether to use the MOSAIC chemistry
     !!   code (requires support to be compiled in; cannot be used
     !!   simultaneously with condensation). If \c do_mosaic is \c

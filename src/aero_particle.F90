@@ -746,31 +746,50 @@ contains
     !> Aerosol particle.
     type(aero_particle_t), intent(in) :: aero_particle
 
-    real(kind=dp) :: kappa(aero_data_n_spec(aero_data)), M_w, rho_w, M_a, rho_a
+    real(kind=dp) :: kappa(aero_data_n_spec(aero_data))
+
+    kappa = aero_particle_spec_kappas(aero_data)
+    aero_particle_solute_kappa &
+         = aero_particle_average_solute_quantity(aero_particle, &
+         aero_data, kappa)
+
+  end function aero_particle_solute_kappa
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  !> Returns the kappa of every species (1): from the number of ions for
+  !> the species that dissociate, the kappa of the aerosol data for the
+  !> others, and 0 for water.
+  function aero_particle_spec_kappas(aero_data)
+
+    !> Aerosol data.
+    type(aero_data_t), intent(in) :: aero_data
+
+    !> Return value.
+    real(kind=dp) :: aero_particle_spec_kappas(aero_data_n_spec(aero_data))
+
+    real(kind=dp) :: M_w, rho_w, M_a, rho_a
     integer :: i_spec
 
     M_w = aero_particle_water_molec_weight(aero_data)
     rho_w = aero_particle_water_density(aero_data)
     do i_spec = 1,aero_data_n_spec(aero_data)
        if (i_spec == aero_data%i_water) then
-          kappa(i_spec) = 0d0
+          aero_particle_spec_kappas(i_spec) = 0d0
        elseif (aero_data%num_ions(i_spec) > 0) then
           call assert_msg(123681459, aero_data%kappa(i_spec) == 0d0, &
                "species has nonzero num_ions and kappa: " &
                // trim(aero_data%name(i_spec)))
           M_a = aero_data%molec_weight(i_spec)
           rho_a = aero_data%density(i_spec)
-          kappa(i_spec) = M_w * rho_a / (M_a * rho_w) &
+          aero_particle_spec_kappas(i_spec) = M_w * rho_a / (M_a * rho_w) &
                * real(aero_data%num_ions(i_spec), kind=dp)
        else
-          kappa(i_spec) = aero_data%kappa(i_spec)
+          aero_particle_spec_kappas(i_spec) = aero_data%kappa(i_spec)
        end if
     end do
-    aero_particle_solute_kappa &
-         = aero_particle_average_solute_quantity(aero_particle, &
-         aero_data, kappa)
 
-  end function aero_particle_solute_kappa
+  end function aero_particle_spec_kappas
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -855,6 +874,12 @@ contains
        ! aero_particle_crit_diameter_est()), use the standard treatment
        aero_particle_crit_rel_humid_est = aero_particle_crit_rel_humid( &
             aero_particle, aero_data, env_state)
+       return
+    end if
+    if (aero_data%est_solubility_factor > 0d0) then
+       ! the film-forming organics dissolve in the growing droplet
+       call aero_particle_crit_est_solubility(aero_particle, aero_data, &
+            env_state, d, aero_particle_crit_rel_humid_est, eff_surf_eng)
        return
     end if
     d = aero_particle_crit_diameter_est(aero_particle, aero_data, env_state, &
@@ -999,11 +1024,18 @@ contains
     real(kind=dp) :: x_lo, x_hi, f_lo, f_hi, dd, dxold
     logical :: valid
 
+    kappa = aero_particle_solute_kappa(aero_particle, aero_data)
+    if ((aero_data%est_solubility_factor > 0d0) .and. (kappa >= 1d-30)) then
+       ! the film-forming organics dissolve in the growing droplet
+       call aero_particle_crit_est_solubility(aero_particle, aero_data, &
+            env_state, aero_particle_crit_diameter_est, s, eff_surf_eng)
+       return
+    end if
+
     ! Kelvin A parameter without surface tension; the effective surface
     ! tension is applied explicitly through the eff_surf_eng terms below.
     A = 4d0 * const%water_molec_weight &
          / (const%univ_gas_const * env_state%temp * const%water_density)
-    kappa = aero_particle_solute_kappa(aero_particle, aero_data)
     dry_diam = aero_particle_dry_diameter(aero_particle, aero_data)
     ! minimum thickness of the organic film (m)
     delta_min = aero_data%est_delta_min
@@ -1219,6 +1251,259 @@ contains
     end subroutine est_poly
 
   end function aero_particle_crit_diameter_est
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  !> Critical diameter (m), critical relative humidity (1) and effective
+  !> surface tension at the critical diameter (J m^-2) with the effective
+  !> surface tension (EST) of an organic film that dissolves in the
+  !> growing droplet.
+  !!
+  !! The EST without solubility keeps all film-forming organic matter in
+  !! the film whatever the amount of water. That is the simplified
+  !! organic film model of Ovadnevaite et al. (2017, Nature 546, 637-641,
+  !! Supplementary Information 3.5), which they give as the upper limit
+  !! of the surface tension reduction; in their equilibrium model with
+  !! liquid-liquid phase separation, the lower limit, the organic
+  !! compounds dissolve as the droplet grows, the more oxygenated ones
+  !! and those of larger particles before the droplet activates. Here
+  !! the film-forming organic species dissolve as in the kappa-Koehler
+  !! theory with solubility of Petters and Kreidenweis (2008, Atmos.
+  !! Chem. Phys. 8, 6273-6279, Eqs. 5-10): of species \f$i\f$ with the
+  !! solubility \f$C_i\f$ (volume of the species per unit volume of
+  !! water, aero_data_spec_solubility()) and the dry volume \f$V_i\f$,
+  !! the fraction \f$x_i = \min(1, C_i V_{\rm w} / V_i)\f$ is dissolved
+  !! at the water volume \f$V_{\rm w}\f$, every species on its own. The
+  !! dissolved part is in the aqueous core and contributes \f$\kappa_i
+  !! x_i V_i\f$ to the water uptake; the undissolved part \f$(1 - x_i)
+  !! V_i\f$ takes up no water and forms the film, whose coverage of the
+  !! core and effective surface tension follow as in
+  !! aero_particle_crit_diameter_est(). The film-forming species without
+  !! organic carbon (\c aero_data%%om_oc is 0) have no O:C and therefore
+  !! no solubility: they stay in the film and count in kappa as they do
+  !! without solubility.
+  !!
+  !! The saturation ratio \f$S(D)\f$ has kinks where a species is
+  !! dissolved completely and where the film stops covering the core, so
+  !! its global maximum for \f$D > D_{\rm dry}\f$ is located without
+  !! derivatives: a logarithmic scan as in
+  !! aero_particle_crit_diameter_est(), then two finer scans, each
+  !! between the neighbours of the largest value of the scan before.
+  subroutine aero_particle_crit_est_solubility(aero_particle, aero_data, &
+       env_state, crit_diam, crit_rel_humid, eff_surf_eng)
+
+    !> Aerosol particle.
+    type(aero_particle_t), intent(in) :: aero_particle
+    !> Aerosol data.
+    type(aero_data_t), intent(in) :: aero_data
+    !> Environment state.
+    type(env_state_t), intent(in) :: env_state
+    !> Critical diameter (m).
+    real(kind=dp), intent(out) :: crit_diam
+    !> Critical relative humidity (1).
+    real(kind=dp), intent(out) :: crit_rel_humid
+    !> Effective surface tension at the critical diameter (J m^-2).
+    real(kind=dp), intent(out) :: eff_surf_eng
+
+    !> Number of diameters of the first scan and largest diameter of
+    !> that scan relative to the dry diameter.
+    integer, parameter :: N_SCAN = 300
+    real(kind=dp), parameter :: SCAN_MAX_FACTOR = 1d4
+    !> Number of diameters of each of the two finer scans.
+    integer, parameter :: N_FINE = 200
+    !> Number of finer scans.
+    integer, parameter :: N_REFINE = 2
+
+    integer :: n_film
+    real(kind=dp) :: film_vol(size(AERO_ORGANIC_SPEC_NAME)), &
+         film_sol(size(AERO_ORGANIC_SPEC_NAME)), &
+         film_kappa(size(AERO_ORGANIC_SPEC_NAME)), &
+         film_sigma(size(AERO_ORGANIC_SPEC_NAME))
+    logical :: film_dissolves(size(AERO_ORGANIC_SPEC_NAME))
+    real(kind=dp) :: spec_kappa(aero_data_n_spec(aero_data))
+    integer :: i, i_org_spec, i_spec, i_best, i_refine
+    real(kind=dp) :: A, dry_diam, v_dry, kappa_vol_all, v_solid, &
+         soluble_volume, sum_sol_sigma, delta_min, r_solid, v_delta_solid
+    real(kind=dp) :: d, s, eff, s_best, d_best, eff_best, d_lo, d_hi, &
+         log_fac, d_prev, d_next
+    logical :: valid
+
+    A = 4d0 * const%water_molec_weight &
+         / (const%univ_gas_const * env_state%temp * const%water_density)
+    dry_diam = aero_particle_dry_diameter(aero_particle, aero_data)
+    spec_kappa = aero_particle_spec_kappas(aero_data)
+    v_dry = 0d0
+    kappa_vol_all = 0d0
+    do i_spec = 1,aero_data_n_spec(aero_data)
+       if (i_spec == aero_data%i_water) cycle
+       v_dry = v_dry + aero_particle%vol(i_spec)
+       kappa_vol_all = kappa_vol_all &
+            + aero_particle%vol(i_spec) * spec_kappa(i_spec)
+    end do
+    delta_min = aero_data%est_delta_min
+    v_solid = aero_particle_solid_volume(aero_particle, aero_data)
+    call aero_particle_soluble_sums(aero_particle, aero_data, soluble_volume, &
+         sum_sol_sigma)
+    v_delta_solid = 0d0
+    if (v_solid > 0d0) then
+       r_solid = sphere_vol2rad(v_solid)
+       v_delta_solid = sphere_rad2vol(r_solid + delta_min) &
+            - sphere_rad2vol(r_solid)
+    end if
+
+    ! the film-forming species of the particle
+    n_film = 0
+    do i_org_spec = 1,size(AERO_ORGANIC_SPEC_NAME)
+       i_spec = aero_data_spec_by_name(aero_data, &
+            AERO_ORGANIC_SPEC_NAME(i_org_spec))
+       if (i_spec == 0) cycle
+       if (.not. aero_data_spec_in_film(aero_data, i_spec)) cycle
+       if (aero_particle%vol(i_spec) <= 0d0) cycle
+       n_film = n_film + 1
+       film_vol(n_film) = aero_particle%vol(i_spec)
+       film_sigma(n_film) = aero_data%sigma(i_spec)
+       film_kappa(n_film) = spec_kappa(i_spec)
+       film_dissolves(n_film) = (aero_data%om_oc(i_spec) > 0d0)
+       film_sol(n_film) = aero_data_spec_solubility(aero_data, i_spec)
+    end do
+
+    ! first scan
+    log_fac = log(SCAN_MAX_FACTOR) / real(N_SCAN - 1, kind=dp)
+    d_best = dry_diam
+    s_best = - huge(1d0)
+    eff_best = const%water_surf_eng
+    i_best = 0
+    do i = 1,N_SCAN
+       d = dry_diam * exp(log_fac * real(i - 1, kind=dp))
+       call saturation(d, s, eff, valid)
+       if (.not. valid) cycle
+       if (s > s_best) then
+          s_best = s
+          d_best = d
+          eff_best = eff
+          i_best = i
+       end if
+    end do
+
+    if (i_best <= 1) then
+       ! no activation barrier above the dry diameter: as in
+       ! aero_particle_crit_rel_humid_est() without solubility
+       crit_diam = dry_diam
+       call saturation(dry_diam, s, eff_surf_eng, valid)
+       crit_rel_humid = exp(A * eff_surf_eng / dry_diam)
+       return
+    end if
+    call warn_assert_msg(721850493, i_best < N_SCAN, &
+         "critical diameter scan with solubility reached its upper bound")
+
+    ! finer scans between the neighbours of the largest value
+    d_lo = dry_diam * exp(log_fac * real(i_best - 2, kind=dp))
+    d_hi = dry_diam * exp(log_fac * real(min(i_best + 1, N_SCAN) - 1, kind=dp))
+    do i_refine = 1,N_REFINE
+       log_fac = log(d_hi / d_lo) / real(N_FINE - 1, kind=dp)
+       i_best = 0
+       do i = 1,N_FINE
+          d = d_lo * exp(log_fac * real(i - 1, kind=dp))
+          call saturation(d, s, eff, valid)
+          if (.not. valid) cycle
+          if (s > s_best) then
+             s_best = s
+             d_best = d
+             eff_best = eff
+             i_best = i
+          end if
+       end do
+       ! no larger value in this scan: the largest so far stays
+       if (i_best == 0) exit
+       d_prev = d_lo * exp(log_fac * real(max(i_best - 1, 1) - 1, kind=dp))
+       d_next = d_lo * exp(log_fac * real(min(i_best + 1, N_FINE) - 1, kind=dp))
+       d_lo = d_prev
+       d_hi = d_next
+    end do
+
+    crit_diam = d_best
+    crit_rel_humid = s_best
+    eff_surf_eng = eff_best
+
+  contains
+
+    !> Saturation ratio and effective surface tension at wet diameter d.
+    !> valid is .false. where d is no physical wet state or the film
+    !> cannot coat the insoluble core (as in est_residual of
+    !> aero_particle_crit_diameter_est()).
+    subroutine saturation(d, s, eff, valid)
+
+      !> Wet diameter (m).
+      real(kind=dp), intent(in) :: d
+      !> Saturation ratio in equilibrium with the droplet (1).
+      real(kind=dp), intent(out) :: s
+      !> Effective surface tension (J m^-2).
+      real(kind=dp), intent(out) :: eff
+      !> Whether d is in the activating regime.
+      logical, intent(out) :: valid
+
+      integer :: i_film
+      real(kind=dp) :: v_water, undissolved, v_film, sum_film_sigma, &
+           kappa_vol, kappa, v_sol, surf_eng_soluble, surf_eng_film, &
+           r_core, v_delta
+
+      ! dissolution of the film-forming species
+      v_water = max(sphere_diam2vol(d) - v_dry, 0d0)
+      v_film = 0d0
+      sum_film_sigma = 0d0
+      kappa_vol = kappa_vol_all
+      do i_film = 1,n_film
+         if (film_dissolves(i_film)) then
+            undissolved = film_vol(i_film) * (1d0 - min(1d0, &
+                 film_sol(i_film) * v_water / film_vol(i_film)))
+            kappa_vol = kappa_vol - film_kappa(i_film) * undissolved
+         else
+            undissolved = film_vol(i_film)
+         end if
+         v_film = v_film + undissolved
+         sum_film_sigma = sum_film_sigma + undissolved * film_sigma(i_film)
+      end do
+      kappa = kappa_vol / v_dry
+
+      s = 0d0
+      v_sol = sphere_diam2vol(d) - v_solid - v_film
+      if (v_sol <= 0d0) then
+         eff = const%water_surf_eng
+         valid = .false.
+         return
+      end if
+      valid = .true.
+      surf_eng_soluble = (sum_sol_sigma &
+           + (v_sol - soluble_volume) * const%water_surf_eng) / v_sol
+      surf_eng_film = 0d0
+      if (v_film > 0d0) surf_eng_film = sum_film_sigma / v_film
+      if ((v_solid == 0d0) .or. (v_sol + v_film > v_delta_solid)) then
+         r_core = sphere_vol2rad(v_sol + v_solid)
+         v_delta = sphere_rad2vol(r_core + delta_min) - sphere_rad2vol(r_core)
+         if (v_film > v_delta) then
+            eff = surf_eng_film
+         else if (v_film == 0d0) then
+            eff = surf_eng_soluble
+         else
+            eff = surf_eng_soluble &
+                 + v_film * (surf_eng_film - surf_eng_soluble) / v_delta
+         end if
+      else
+         eff = (v_film * surf_eng_film + v_sol * surf_eng_soluble) &
+              / v_delta_solid
+         valid = .false.
+         return
+      end if
+      if (kappa < 1d-30) then
+         s = exp(A * eff / d)
+      else
+         s = (d**3 - dry_diam**3) / (d**3 - dry_diam**3 * (1d0 - kappa)) &
+              * exp(A * eff / d)
+      end if
+
+    end subroutine saturation
+
+  end subroutine aero_particle_crit_est_solubility
+
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   !> Total organic volume in the particle (m^3).

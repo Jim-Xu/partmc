@@ -116,6 +116,12 @@ module pmc_aero_data
      !> completely as long as it is at least this thick. Set by the
      !> optional line \c est_delta_min of the spec file.
      real(kind=dp) :: est_delta_min = AERO_DATA_EST_DELTA_MIN_DEFAULT
+     !> Factor on the solubility in water of the film-forming organic
+     !> species in the effective surface tension (EST) treatment (1),
+     !> see aero_data_spec_solubility(). With 0, the default, the organic
+     !> film does not dissolve. Set by the optional line
+     !> \c est_solubility_factor of the spec file.
+     real(kind=dp) :: est_solubility_factor = 0d0
      !> Length \c aero_data_n_source(aero_data), source names.
      character(len=AERO_SOURCE_NAME_LEN), allocatable :: source_name(:)
      !> Length \c aero_data_n_weight_classes, weight class names.
@@ -384,6 +390,38 @@ contains
          = (aero_data%sigma(i_spec) < const%water_surf_eng)
 
   end function aero_data_spec_in_film
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  !> Solubility in water of an organic species for the effective surface
+  !> tension (EST) treatment: the volume of the species that dissolves
+  !> per unit volume of water (1).
+  !!
+  !! The solubility follows from the atomic oxygen-to-carbon ratio of
+  !! the species by the relation that Kuwata et al. (2013, Atmos. Chem.
+  !! Phys. 13, 5309-5324, Eq. 7) fitted to pure organic compounds,
+  !! \f$ \ln C = 20 [ (\mbox{O:C})^{0.402} - 1 ] \f$,
+  !! times \c aero_data%%est_solubility_factor; the authors give an
+  !! uncertainty of about one order of magnitude for the relation. The
+  !! result is 0 (no dissolution) if that factor is 0 and for the
+  !! species without organic carbon (\c aero_data%%om_oc is 0), which
+  !! have no O:C.
+  real(kind=dp) function aero_data_spec_solubility(aero_data, i_spec)
+
+    !> Aero_data data.
+    type(aero_data_t), intent(in) :: aero_data
+    !> Index of a species.
+    integer, intent(in) :: i_spec
+
+    if ((aero_data%est_solubility_factor > 0d0) &
+         .and. (aero_data%om_oc(i_spec) > 0d0)) then
+       aero_data_spec_solubility = aero_data%est_solubility_factor &
+            * exp(20d0 * (aero_data%o_c(i_spec)**0.402d0 - 1d0))
+    else
+       aero_data_spec_solubility = 0d0
+    end if
+
+  end function aero_data_spec_solubility
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -700,6 +738,7 @@ contains
          + pmc_mpi_pack_size_real_array(val%o_c) &
          + pmc_mpi_pack_size_real_array(val%om_oc) &
          + pmc_mpi_pack_size_real(val%est_delta_min) &
+         + pmc_mpi_pack_size_real(val%est_solubility_factor) &
          + pmc_mpi_pack_size_string_array(val%source_name) &
          + pmc_mpi_pack_size_string_array(val%weight_class_name) &
          + pmc_mpi_pack_size_fractal(val%fractal)
@@ -736,6 +775,7 @@ contains
     call pmc_mpi_pack_real_array(buffer, position, val%o_c)
     call pmc_mpi_pack_real_array(buffer, position, val%om_oc)
     call pmc_mpi_pack_real(buffer, position, val%est_delta_min)
+    call pmc_mpi_pack_real(buffer, position, val%est_solubility_factor)
     call pmc_mpi_pack_string_array(buffer, position, val%source_name)
     call pmc_mpi_pack_string_array(buffer, position, val%weight_class_name)
     call pmc_mpi_pack_fractal(buffer, position, val%fractal)
@@ -775,6 +815,7 @@ contains
     call pmc_mpi_unpack_real_array(buffer, position, val%o_c)
     call pmc_mpi_unpack_real_array(buffer, position, val%om_oc)
     call pmc_mpi_unpack_real(buffer, position, val%est_delta_min)
+    call pmc_mpi_unpack_real(buffer, position, val%est_solubility_factor)
     call pmc_mpi_unpack_string_array(buffer, position, val%source_name)
     call pmc_mpi_unpack_string_array(buffer, position, val%weight_class_name)
     call pmc_mpi_unpack_fractal(buffer, position, val%fractal)
@@ -1084,6 +1125,10 @@ contains
     call pmc_nc_write_real(ncid, aero_data%est_delta_min, &
          "aero_est_delta_min", unit="m", long_name="minimum thickness of " &
          // "the organic film of the effective surface tension treatment")
+    call pmc_nc_write_real(ncid, aero_data%est_solubility_factor, &
+         "aero_est_solubility_factor", unit="1", long_name="factor on " &
+         // "the solubility of the film-forming organic species in the " &
+         // "effective surface tension treatment (0: no dissolution)")
     call pmc_nc_write_integer(ncid, aero_data%i_water, &
          "aero_i_water", long_name="Index of aerosol water or " &
          // "0 if water does not exist.")
@@ -1228,6 +1273,11 @@ contains
        ! thickness became an option have no aero_est_delta_min variable.
        aero_data%est_delta_min = AERO_DATA_EST_DELTA_MIN_DEFAULT
     end if
+    ! Files written before the solubility became an option have no such
+    ! variable: the film does not dissolve.
+    aero_data%est_solubility_factor = 0d0
+    call pmc_nc_read_real(ncid, aero_data%est_solubility_factor, &
+         "aero_est_solubility_factor", must_be_present=.false.)
 
     call fractal_input_netcdf(aero_data%fractal, ncid)
 
