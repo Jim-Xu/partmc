@@ -1,5 +1,6 @@
 #       mass fractions
-OC             0.8
+AROCN1ALK      0.1824
+AROCP0ALK      0.0864
+AROCP1ALK      0.412
+AROCP2ALK      0.1192
 BC             0.2
-
-

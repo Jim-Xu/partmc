@@ -66,11 +66,14 @@ set y2tics
 set multiplot layout 2,1
 
 plot "out/urban_plume_0001_aero_time.txt" using ($1/3600):($5*1e9) axes x1y1 with lines title "NO3", \
-     "out/urban_plume_0001_aero_time.txt" using ($1/3600):($37*1e9) axes x1y1 with lines title "OC", \
+     "out/urban_plume_0001_aero_time.txt" using ($1/3600):((sum [i=12:17] column(i) + $37)*1e9) axes x1y1 with lines title "POA", \
      "out/urban_plume_0001_aero_time.txt" using ($1/3600):($7*1e9) axes x1y1 with lines title "NH4"
 
 plot "out/urban_plume_0001_aero_time.txt" using ($1/3600):($4*1e9) axes x1y1 with lines title "SO4", \
      "out/urban_plume_0001_aero_time.txt" using ($1/3600):($38*1e9) axes x1y1 with lines title "BC", \
-     "out/urban_plume_0001_aero_time.txt" using ($1/3600):((sum [i=9:32] column(i) + sum [i=39:45] column(i))*1e9) axes x1y1 with lines title "SOA" # AHOM to AMTN1 and AISO3NOS to AGLYOLIG (31 species)
+     "out/urban_plume_0001_aero_time.txt" using ($1/3600):((sum [i=9:11] column(i) + sum [i=18:32] column(i) + sum [i=39:45] column(i))*1e9) axes x1y1 with lines title "SOA"
+# POA: the alkane-like reactive organic carbon AROCN2ALK to AROCP3ALK (columns 12 to 17) and OC;
+# SOA: all other organic species, AHOM to AOP3, AROCN2OXY2 to AMTN1 and AISO3NOS to AGLYOLIG (as in
+# CMAQ, this counts the oxygenated primary organic matter of cooking and the regional AORGC as SOA)
 
 unset multiplot

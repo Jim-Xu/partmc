@@ -1,4 +1,6 @@
-#        proportion
-OC             0.3
+#       mass fractions
+AROCN1ALK      0.0561
+AROCP0ALK      0.0258
+AROCP1ALK      0.1092
+AROCP2ALK      0.1089
 BC             0.7
-

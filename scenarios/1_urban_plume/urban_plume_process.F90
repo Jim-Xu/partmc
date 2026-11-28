@@ -50,8 +50,12 @@ program process
 
   allocate(mixing_state_groups(3, 9)) ! 3 groups, max 9 species per group
   mixing_state_groups = ""
-  ! primary carbonaceous species
-  mixing_state_groups(1,1:2) = [character(len=AERO_NAME_LEN) :: "OC", "BC"]
+  ! primary carbonaceous species: the alkane-like reactive organic carbon
+  ! of CRACMM3 (the primary organic matter of the diesel and gasoline
+  ! exhaust; APOM of CMAQ), the nonvolatile OC and the black carbon
+  mixing_state_groups(1,1:8) = [character(len=AERO_NAME_LEN) :: &
+       "AROCN2ALK", "AROCN1ALK", "AROCP0ALK", "AROCP1ALK", "AROCP2ALK", &
+       "AROCP3ALK", "OC", "BC"]
   ! biogenic secondary organic species: the SOA of the monoterpenes and
   ! of isoprene (CRACMM3 has no separate species for the SOA of the
   ! sesquiterpenes)

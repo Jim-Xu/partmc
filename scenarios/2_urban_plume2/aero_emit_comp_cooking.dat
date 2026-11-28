@@ -1,4 +1,6 @@
-#        proportion
-OC             1
-
-
+#       mass fractions
+AROCN2OXY2     0.35
+AROCP0OXY2     0.35
+AROCP1OXY1     0.1
+AROCP2OXY2     0.1
+AROCP3OXY2     0.1
