@@ -28,11 +28,12 @@ module pmc_gas_data
   !> Names of the gas species of MOSAIC in the order of the MOSAIC gas
   !! species indices: the common mechanism, the gas species of the
   !! organic aerosol block of CRACMM3 (CMAQ 6.0; the vapors of the
-  !! semivolatile aerosol species first), and the urban, biogenic and
+  !! semivolatile aerosol species first, with SVMT3 to SVMT6 of the
+  !! AERO7 aerosol of CMAQ), and the urban, biogenic and
   !! marine mechanisms of CBM-Z. The list is generated from the
   !! mechanism file of CMAQ together with the tables of MOSAIC and is
   !! checked against them in mosaic_init().
-  integer, parameter :: GAS_MOSAIC_N_SPEC = 167
+  integer, parameter :: GAS_MOSAIC_N_SPEC = 171
   character(len=GAS_NAME_LEN), parameter :: &
        GAS_MOSAIC_SPEC_NAME(GAS_MOSAIC_N_SPEC) &
        = [character(len=GAS_NAME_LEN) :: &
@@ -50,14 +51,15 @@ module pmc_gas_data
        "VROCN1OXY1",   "VROCN1OXY3",   "VROCN1OXY6",   "VROCP0OXY2", &
        "VROCP0OXY4",   "VROCP1OXY1",   "VROCP1OXY3",   "VROCP2OXY2", &
        "VROCP3OXY2",   "VTRPN",        "VHONIT",       "VMTN1", &
-       "PINAL",        "PINALP",       "LIMAL",        "LIMALP", &
-       "BALD",         "BENZ",         "OPB",          "BENP", &
-       "PHEN",         "SOATOL",       "TOLP",         "CSL", &
-       "SOAXYL",       "XYLP",         "EBZ",          "EBZP", &
-       "ISON",         "ISONP",        "ISHP",         "IEPOX", &
-       "IPX",          "INALD",        "APIP1",        "APIP2", &
-       "LIMP1",        "LIMP2",        "BALP",         "CHO", &
-       "PROD_ASOAT",   "HC10P",        "APINP1",       "APINP2", &
+       "SVMT3",        "SVMT4",        "SVMT5",        "SVMT6", &
+       "PINAL",        "HC10P",        "LIMAL",        "BALD", &
+       "BENZ",         "OPB",          "BENP",         "PHEN", &
+       "SOATOL",       "TOLP",         "CSL",          "SOAXYL", &
+       "XYLP",         "EBZ",          "EBZP",         "ISON", &
+       "ISONP",        "ISHP",         "IEPOX",        "IPX", &
+       "INALD",        "APIP1",        "APIP2",        "LIMP1", &
+       "LIMP2",        "PINALP",       "LIMALP",       "BALP", &
+       "CHO",          "PROD_ASOAT",   "APINP1",       "APINP2", &
        "LIMNP1",       "LIMNP2",       "VROCP4OXY2",   "FURANONE", &
        "VROCIOXY",     "SLOWROC",      "FURAN",        "FURANO2", &
        "SESQ",         "SESQNRO2",     "SESQRO2",      "VROCP6ALK", &

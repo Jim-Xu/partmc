@@ -225,10 +225,13 @@ program process
        "AROCN1OXY3", "AROCN1OXY6", "AROCP0OXY2", "AROCP0OXY4", &
        "AROCP1OXY1", "AROCP1OXY3", "AROCP2OXY2", "AROCP3OXY2", "AOP3", &
        "ASOAT"]
-  ! SOA from monoterpenes: highly oxygenated molecules, organic nitrates
-  ! and the photolysis product of the HOM (part of AORGB of CMAQ)
-  group_spec(1:5,3) = [character(len=AERO_NAME_LEN) :: &
-       "AHOM", "AELHOM", "ATRPN", "AHONIT", "AMTN1"]
+  ! SOA from monoterpenes: highly oxygenated molecules, organic nitrates,
+  ! the photolysis product of the HOM (part of AORGB of CMAQ) and the
+  ! semivolatile products of the ozonolysis of the pinenes (AMT3 to AMT6
+  ! of the AERO7 aerosol of CMAQ, which CRACMM3 does not have)
+  group_spec(1:9,3) = [character(len=AERO_NAME_LEN) :: &
+       "AHOM", "AELHOM", "ATRPN", "AHONIT", "AMTN1", "AMT3", "AMT4", &
+       "AMT5", "AMT6"]
   ! SOA from isoprene: uptake of the epoxydiols, of the tetrafunctional
   ! compounds and of the nitrates (part of AORGB of CMAQ)
   group_spec(1:4,4) = [character(len=AERO_NAME_LEN) :: &

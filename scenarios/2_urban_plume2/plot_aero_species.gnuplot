@@ -45,20 +45,24 @@ set ylabel "mass concentration / (ug/m^3)"
 #    column 30: aerosol ATRPN concentration (kg/m^3)
 #    column 31: aerosol AHONIT concentration (kg/m^3)
 #    column 32: aerosol AMTN1 concentration (kg/m^3)
-#    column 33: aerosol CO3 concentration (kg/m^3)
-#    column 34: aerosol Na concentration (kg/m^3)
-#    column 35: aerosol Ca concentration (kg/m^3)
-#    column 36: aerosol OIN concentration (kg/m^3)
-#    column 37: aerosol OC concentration (kg/m^3)
-#    column 38: aerosol BC concentration (kg/m^3)
-#    column 39: aerosol AISO3NOS concentration (kg/m^3)
-#    column 40: aerosol AISO3OS concentration (kg/m^3)
-#    column 41: aerosol AORGC concentration (kg/m^3)
-#    column 42: aerosol ASOAT concentration (kg/m^3)
-#    column 43: aerosol AISO4 concentration (kg/m^3)
-#    column 44: aerosol AISO5 concentration (kg/m^3)
-#    column 45: aerosol AGLYOLIG concentration (kg/m^3)
-#    column 46: aerosol H2O concentration (kg/m^3)
+#    column 33: aerosol AMT3 concentration (kg/m^3)
+#    column 34: aerosol AMT4 concentration (kg/m^3)
+#    column 35: aerosol AMT5 concentration (kg/m^3)
+#    column 36: aerosol AMT6 concentration (kg/m^3)
+#    column 37: aerosol CO3 concentration (kg/m^3)
+#    column 38: aerosol Na concentration (kg/m^3)
+#    column 39: aerosol Ca concentration (kg/m^3)
+#    column 40: aerosol OIN concentration (kg/m^3)
+#    column 41: aerosol OC concentration (kg/m^3)
+#    column 42: aerosol BC concentration (kg/m^3)
+#    column 43: aerosol AISO3NOS concentration (kg/m^3)
+#    column 44: aerosol AISO3OS concentration (kg/m^3)
+#    column 45: aerosol AORGC concentration (kg/m^3)
+#    column 46: aerosol ASOAT concentration (kg/m^3)
+#    column 47: aerosol AISO4 concentration (kg/m^3)
+#    column 48: aerosol AISO5 concentration (kg/m^3)
+#    column 49: aerosol AGLYOLIG concentration (kg/m^3)
+#    column 50: aerosol H2O concentration (kg/m^3)
 
 set ytics nomirror
 set y2tics
@@ -66,14 +70,14 @@ set y2tics
 set multiplot layout 2,1
 
 plot "out/urban_plume2_0001_aero_time.txt" using ($1/3600):($5*1e9) axes x1y1 with lines title "NO3", \
-     "out/urban_plume2_0001_aero_time.txt" using ($1/3600):((sum [i=12:17] column(i) + $37)*1e9) axes x1y1 with lines title "POA", \
+     "out/urban_plume2_0001_aero_time.txt" using ($1/3600):((sum [i=12:17] column(i) + $41)*1e9) axes x1y1 with lines title "POA", \
      "out/urban_plume2_0001_aero_time.txt" using ($1/3600):($7*1e9) axes x1y1 with lines title "NH4"
 
 plot "out/urban_plume2_0001_aero_time.txt" using ($1/3600):($4*1e9) axes x1y1 with lines title "SO4", \
-     "out/urban_plume2_0001_aero_time.txt" using ($1/3600):($38*1e9) axes x1y1 with lines title "BC", \
-     "out/urban_plume2_0001_aero_time.txt" using ($1/3600):((sum [i=9:11] column(i) + sum [i=18:32] column(i) + sum [i=39:45] column(i))*1e9) axes x1y1 with lines title "SOA"
+     "out/urban_plume2_0001_aero_time.txt" using ($1/3600):($42*1e9) axes x1y1 with lines title "BC", \
+     "out/urban_plume2_0001_aero_time.txt" using ($1/3600):((sum [i=9:11] column(i) + sum [i=18:36] column(i) + sum [i=43:49] column(i))*1e9) axes x1y1 with lines title "SOA"
 # POA: the alkane-like reactive organic carbon AROCN2ALK to AROCP3ALK (columns 12 to 17) and OC;
-# SOA: all other organic species, AHOM to AOP3, AROCN2OXY2 to AMTN1 and AISO3NOS to AGLYOLIG (as in
+# SOA: all other organic species, AHOM to AOP3, AROCN2OXY2 to AMT6 and AISO3NOS to AGLYOLIG (as in
 # CMAQ, this counts the oxygenated primary organic matter of cooking and the regional AORGC as SOA)
 
 unset multiplot

@@ -43,8 +43,10 @@ module pmc_aero_data
   !> Names of the species that are treated as organic material.
   !!
   !! These are MSA, the primary organic carbon OC, and the organic
-  !! aerosol species of CRACMM3 (CMAQ 6.0) in MOSAIC (generated list).
-  character(len=AERO_NAME_LEN), parameter :: AERO_ORGANIC_SPEC_NAME(33) = &
+  !! aerosol species of CRACMM3 (CMAQ 6.0) in MOSAIC, together with the
+  !! semivolatile products of the ozonolysis of the pinenes AMT3 to AMT6
+  !! (generated list).
+  character(len=AERO_NAME_LEN), parameter :: AERO_ORGANIC_SPEC_NAME(37) = &
        [character(len=AERO_NAME_LEN) :: &
        "MSA",         "OC",          "AHOM",        "AELHOM", &
        "AOP3",        "AROCN2ALK",   "AROCN1ALK",   "AROCP0ALK", &
@@ -52,7 +54,8 @@ module pmc_aero_data
        "AROCN2OXY4",  "AROCN2OXY8",  "AROCN1OXY1",  "AROCN1OXY3", &
        "AROCN1OXY6",  "AROCP0OXY2",  "AROCP0OXY4",  "AROCP1OXY1", &
        "AROCP1OXY3",  "AROCP2OXY2",  "AROCP3OXY2",  "ATRPN", &
-       "AHONIT",      "AMTN1",       "AISO3NOS",    "AISO3OS", &
+       "AHONIT",      "AMTN1",       "AMT3",        "AMT4", &
+       "AMT5",        "AMT6",        "AISO3NOS",    "AISO3OS", &
        "AORGC",       "ASOAT",       "AISO4",       "AISO5", &
        "AGLYOLIG"]
 
@@ -494,8 +497,10 @@ contains
     ! inorganic semivolatile species, the semivolatile organic species,
     ! the nonvolatile inorganic and primary species, and the nonvolatile
     ! organic species. The organic species are those of CRACMM3
-    ! (CMAQ 6.0; generated list).
-    integer, parameter :: n_mosaic_spec = 42
+    ! (CMAQ 6.0) and AMT3 to AMT6, the semivolatile products of the
+    ! ozonolysis of the pinenes of the AERO7 aerosol of CMAQ (generated
+    ! list).
+    integer, parameter :: n_mosaic_spec = 46
     character(AERO_NAME_LEN), parameter, dimension(n_mosaic_spec) :: &
          mosaic_spec_name = [character(len=AERO_NAME_LEN) :: &
          "SO4",         "NO3",         "Cl",          "NH4", &
@@ -505,7 +510,8 @@ contains
          "AROCN2OXY8",  "AROCN1OXY1",  "AROCN1OXY3",  "AROCN1OXY6", &
          "AROCP0OXY2",  "AROCP0OXY4",  "AROCP1OXY1",  "AROCP1OXY3", &
          "AROCP2OXY2",  "AROCP3OXY2",  "ATRPN",       "AHONIT", &
-         "AMTN1",       "CO3",         "Na",          "Ca", &
+         "AMTN1",       "AMT3",        "AMT4",        "AMT5", &
+         "AMT6",        "CO3",         "Na",          "Ca", &
          "OIN",         "OC",          "BC",          "AISO3NOS", &
          "AISO3OS",     "AORGC",       "ASOAT",       "AISO4", &
          "AISO5",       "AGLYOLIG"]

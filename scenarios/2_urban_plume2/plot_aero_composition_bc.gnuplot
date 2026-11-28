@@ -44,31 +44,35 @@ set ylabel "BC dry mass fraction / %"
 #    column 31: ATRPN mass (kg) - density = 0.1400E+04 (kg/m^3)
 #    column 32: AHONIT mass (kg) - density = 0.1400E+04 (kg/m^3)
 #    column 33: AMTN1 mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 34: CO3 mass (kg) - density = 0.2600E+04 (kg/m^3)
-#    column 35: Na mass (kg) - density = 0.2200E+04 (kg/m^3)
-#    column 36: Ca mass (kg) - density = 0.2600E+04 (kg/m^3)
-#    column 37: OIN mass (kg) - density = 0.2600E+04 (kg/m^3)
-#    column 38: OC mass (kg) - density = 0.1000E+04 (kg/m^3)
-#    column 39: BC mass (kg) - density = 0.1800E+04 (kg/m^3)
-#    column 40: AISO3NOS mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 41: AISO3OS mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 42: AORGC mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 43: ASOAT mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 44: AISO4 mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 45: AISO5 mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 46: AGLYOLIG mass (kg) - density = 0.1400E+04 (kg/m^3)
-#    column 47: H2O mass (kg) - density = 0.1000E+04 (kg/m^3)
-#    column 48: frozen flag
+#    column 34: AMT3 mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 35: AMT4 mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 36: AMT5 mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 37: AMT6 mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 38: CO3 mass (kg) - density = 0.2600E+04 (kg/m^3)
+#    column 39: Na mass (kg) - density = 0.2200E+04 (kg/m^3)
+#    column 40: Ca mass (kg) - density = 0.2600E+04 (kg/m^3)
+#    column 41: OIN mass (kg) - density = 0.2600E+04 (kg/m^3)
+#    column 42: OC mass (kg) - density = 0.1000E+04 (kg/m^3)
+#    column 43: BC mass (kg) - density = 0.1800E+04 (kg/m^3)
+#    column 44: AISO3NOS mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 45: AISO3OS mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 46: AORGC mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 47: ASOAT mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 48: AISO4 mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 49: AISO5 mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 50: AGLYOLIG mass (kg) - density = 0.1400E+04 (kg/m^3)
+#    column 51: H2O mass (kg) - density = 0.1000E+04 (kg/m^3)
+#    column 52: frozen flag
 
 set multiplot layout 2,2
 
 set title "BC composition at 0 hours"
-plot "out/urban_plume2_0001_00000001_aero_particles.txt" using ($3*1e6):(($39/($4-$47))*100) with points notitle
+plot "out/urban_plume2_0001_00000001_aero_particles.txt" using ($3*1e6):(($43/($4-$51))*100) with points notitle
 set title "BC composition at 5 hours"
-plot "out/urban_plume2_0001_00000006_aero_particles.txt" using ($3*1e6):(($39/($4-$47))*100) with points notitle
+plot "out/urban_plume2_0001_00000006_aero_particles.txt" using ($3*1e6):(($43/($4-$51))*100) with points notitle
 set title "BC composition at 7 hours"
-plot "out/urban_plume2_0001_00000008_aero_particles.txt" using ($3*1e6):(($39/($4-$47))*100) with points notitle
+plot "out/urban_plume2_0001_00000008_aero_particles.txt" using ($3*1e6):(($43/($4-$51))*100) with points notitle
 set title "BC composition at 24 hours"
-plot "out/urban_plume2_0001_00000025_aero_particles.txt" using ($3*1e6):(($39/($4-$47))*100) with points notitle
+plot "out/urban_plume2_0001_00000025_aero_particles.txt" using ($3*1e6):(($43/($4-$51))*100) with points notitle
 
 unset multiplot

@@ -48,7 +48,7 @@ program process
 
   allocate(times(n_index))
 
-  allocate(mixing_state_groups(3, 9)) ! 3 groups, max 9 species per group
+  allocate(mixing_state_groups(3, 13)) ! 3 groups, max 13 species per group
   mixing_state_groups = ""
   ! primary carbonaceous species: the alkane-like reactive organic carbon
   ! of CRACMM3 (the primary organic matter of the diesel and gasoline
@@ -61,6 +61,7 @@ program process
   ! sesquiterpenes)
   mixing_state_groups(2,:) = [character(len=AERO_NAME_LEN) :: &
        "AHOM", "AELHOM", "ATRPN", "AHONIT", "AMTN1", &
+       "AMT3", "AMT4", "AMT5", "AMT6", &
        "AISO3NOS", "AISO3OS", "AISO4", "AISO5"]
   ! secondary inorganic species
   mixing_state_groups(3,1:3) = [character(len=AERO_NAME_LEN) :: &
