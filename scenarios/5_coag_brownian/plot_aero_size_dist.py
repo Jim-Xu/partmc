@@ -16,7 +16,7 @@ num_conc_per_particle = f.variables["aero_num_conc"][:]
 mass_per_particle = f.variables["aero_particle_mass"][:].sum(axis=0)
 
 # get particle volume and diameter
-aero_density = f.variables["aero_density"][:].reshape(20,-1)
+aero_density = f.variables["aero_density"][:].reshape(-1,1)
 aero_particle_mass = f.variables["aero_particle_mass"][:]
 aero_volume_per_particle = (aero_particle_mass/aero_density).sum(axis=0)
 aero_diameter = np.cbrt(aero_volume_per_particle*6.0/np.pi)

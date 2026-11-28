@@ -34,23 +34,19 @@ module pmc_aero_data
   integer, parameter :: n_swbands = 1
 #endif
 
-  !> Names of the species that are treated as organic material.
-  !!
-  !! These are MSA, the species of the former SORGAM scheme (kept so that
-  !! older species data files are still interpreted correctly), the
-  !! primary organic carbon OC, and the organic aerosol species of
-  !! CRACMM3 (CMAQ 6.0) in MOSAIC (generated list).
   !> Default minimum thickness of the organic film of the effective
   !> surface tension (EST) treatment (m): the value of the main
   !> calculations of Ovadnevaite et al. (2017), who give 0.16 to 0.3 nm
   !> as the range of this parameter.
   real(kind=dp), parameter :: AERO_DATA_EST_DELTA_MIN_DEFAULT = 1.6d-10
 
-  character(len=AERO_NAME_LEN), parameter :: AERO_ORGANIC_SPEC_NAME(41) = &
+  !> Names of the species that are treated as organic material.
+  !!
+  !! These are MSA, the primary organic carbon OC, and the organic
+  !! aerosol species of CRACMM3 (CMAQ 6.0) in MOSAIC (generated list).
+  character(len=AERO_NAME_LEN), parameter :: AERO_ORGANIC_SPEC_NAME(33) = &
        [character(len=AERO_NAME_LEN) :: &
-       "MSA",         "ARO1",        "ARO2",        "ALK1", &
-       "OLE1",        "API1",        "API2",        "LIM1", &
-       "LIM2",        "OC",          "AHOM",        "AELHOM", &
+       "MSA",         "OC",          "AHOM",        "AELHOM", &
        "AOP3",        "AROCN2ALK",   "AROCN1ALK",   "AROCP0ALK", &
        "AROCP1ALK",   "AROCP2ALK",   "AROCP3ALK",   "AROCN2OXY2", &
        "AROCN2OXY4",  "AROCN2OXY8",  "AROCN1OXY1",  "AROCN1OXY3", &
