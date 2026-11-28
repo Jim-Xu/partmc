@@ -773,12 +773,6 @@ contains
                "est_solubility_factor must not be negative")
        end if
     end if
-    if (run_part_opt%do_condensation .and. run_part_opt%do_est &
-         .and. (aero_data%est_solubility_factor > 0d0)) then
-       call spec_file_die_msg(416283059, file, &
-            "the condensation with do_est does not include the solubility " &
-            // "of the organic film: est_solubility_factor must be 0")
-    end if
 
     call spec_file_read_logical(file, 'do_mosaic', run_part_opt%do_mosaic)
     if (run_part_opt%do_mosaic .and. (.not. mosaic_support())) then

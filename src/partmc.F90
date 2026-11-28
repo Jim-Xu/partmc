@@ -448,9 +448,9 @@ contains
     !!   part forms the film. The default is 0: the film does not
     !!   dissolve. The value is written to the output files as
     !!   \c aero_est_solubility_factor and used by the programs that
-    !!   process them; it does not change the run itself. The
-    !!   condensation with \c do_est does not include the solubility
-    !!   and stops if the factor is positive.
+    !!   process them. With \c do_condensation and \c do_est the
+    !!   condensation uses it too (condense_est_sol_eval()); otherwise
+    !!   it does not change the run itself.
     !! - \b do_mosaic (logical): whether to use the MOSAIC chemistry
     !!   code (requires support to be compiled in; cannot be used
     !!   simultaneously with condensation). If \c do_mosaic is \c

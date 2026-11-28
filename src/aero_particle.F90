@@ -1320,7 +1320,7 @@ contains
          film_sigma(size(AERO_ORGANIC_SPEC_NAME))
     logical :: film_dissolves(size(AERO_ORGANIC_SPEC_NAME))
     real(kind=dp) :: spec_kappa(aero_data_n_spec(aero_data))
-    integer :: i, i_org_spec, i_spec, i_best, i_refine
+    integer :: i, i_spec, i_best, i_refine
     real(kind=dp) :: A, dry_diam, v_dry, kappa_vol_all, v_solid, &
          soluble_volume, sum_sol_sigma, delta_min, r_solid, v_delta_solid
     real(kind=dp) :: d, s, eff, s_best, d_best, eff_best, d_lo, d_hi, &
@@ -1351,20 +1351,8 @@ contains
     end if
 
     ! the film-forming species of the particle
-    n_film = 0
-    do i_org_spec = 1,size(AERO_ORGANIC_SPEC_NAME)
-       i_spec = aero_data_spec_by_name(aero_data, &
-            AERO_ORGANIC_SPEC_NAME(i_org_spec))
-       if (i_spec == 0) cycle
-       if (.not. aero_data_spec_in_film(aero_data, i_spec)) cycle
-       if (aero_particle%vol(i_spec) <= 0d0) cycle
-       n_film = n_film + 1
-       film_vol(n_film) = aero_particle%vol(i_spec)
-       film_sigma(n_film) = aero_data%sigma(i_spec)
-       film_kappa(n_film) = spec_kappa(i_spec)
-       film_dissolves(n_film) = (aero_data%om_oc(i_spec) > 0d0)
-       film_sol(n_film) = aero_data_spec_solubility(aero_data, i_spec)
-    end do
+    call aero_particle_est_film_species(aero_particle, aero_data, n_film, &
+         film_vol, film_sol, film_kappa, film_sigma, film_dissolves)
 
     ! first scan
     log_fac = log(SCAN_MAX_FACTOR) / real(N_SCAN - 1, kind=dp)
@@ -1503,6 +1491,56 @@ contains
     end subroutine saturation
 
   end subroutine aero_particle_crit_est_solubility
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  !> The film-forming organic species of a particle for the effective
+  !> surface tension (EST) treatment with solubility: the organic
+  !> species with a surface tension below that of water
+  !> (aero_data_spec_in_film()) that the particle contains.
+  subroutine aero_particle_est_film_species(aero_particle, aero_data, &
+       n_film, film_vol, film_sol, film_kappa, film_sigma, film_dissolves)
+
+    !> Aerosol particle.
+    type(aero_particle_t), intent(in) :: aero_particle
+    !> Aerosol data.
+    type(aero_data_t), intent(in) :: aero_data
+    !> Number of film-forming species of the particle.
+    integer, intent(out) :: n_film
+    !> Volume of each of them in the particle (m^3).
+    real(kind=dp), intent(out) :: film_vol(size(AERO_ORGANIC_SPEC_NAME))
+    !> Solubility (volume per unit volume of water, see
+    !> aero_data_spec_solubility()).
+    real(kind=dp), intent(out) :: film_sol(size(AERO_ORGANIC_SPEC_NAME))
+    !> Kappa (1).
+    real(kind=dp), intent(out) :: film_kappa(size(AERO_ORGANIC_SPEC_NAME))
+    !> Surface tension (J m^-2).
+    real(kind=dp), intent(out) :: film_sigma(size(AERO_ORGANIC_SPEC_NAME))
+    !> Whether the species dissolves: those without organic carbon have
+    !> no O:C and therefore no solubility; they stay in the film and
+    !> count in kappa.
+    logical, intent(out) :: film_dissolves(size(AERO_ORGANIC_SPEC_NAME))
+
+    real(kind=dp) :: spec_kappa(aero_data_n_spec(aero_data))
+    integer :: i_org_spec, i_spec
+
+    spec_kappa = aero_particle_spec_kappas(aero_data)
+    n_film = 0
+    do i_org_spec = 1,size(AERO_ORGANIC_SPEC_NAME)
+       i_spec = aero_data_spec_by_name(aero_data, &
+            AERO_ORGANIC_SPEC_NAME(i_org_spec))
+       if (i_spec == 0) cycle
+       if (.not. aero_data_spec_in_film(aero_data, i_spec)) cycle
+       if (aero_particle%vol(i_spec) <= 0d0) cycle
+       n_film = n_film + 1
+       film_vol(n_film) = aero_particle%vol(i_spec)
+       film_sigma(n_film) = aero_data%sigma(i_spec)
+       film_kappa(n_film) = spec_kappa(i_spec)
+       film_dissolves(n_film) = (aero_data%om_oc(i_spec) > 0d0)
+       film_sol(n_film) = aero_data_spec_solubility(aero_data, i_spec)
+    end do
+
+  end subroutine aero_particle_est_film_species
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 

@@ -92,6 +92,20 @@ module pmc_condense
      !> Surface tension of the shell (organic film) phase (J m^{-2}),
      !> only used if \c condense_do_est is true.
      real(kind=dp) :: surf_eng_shell
+     !> Derivative of the kappa parameter with respect to the diameter
+     !> (m^{-1}): nonzero only if the organic film dissolves (see
+     !> condense_est_sol_eval()).
+     real(kind=dp) :: dkappa_dD = 0d0
+     !> Whether the organic film dissolves, so that \c surf_eng_sol and
+     !> \c surf_eng_R_sol replace the surface tension computed from
+     !> \c v_org, \c surf_eng_core and \c surf_eng_shell.
+     logical :: est_sol = .false.
+     !> Effective surface tension \f$\sigma(D)\f$ with the dissolving
+     !> film (J m^{-2}), only used if \c est_sol is true.
+     real(kind=dp) :: surf_eng_sol = 0d0
+     !> Combination \f$\mathcal{R}(D) = \sigma(D) - D \sigma'(D)\f$ with
+     !> the dissolving film (J m^{-2}), only used if \c est_sol is true.
+     real(kind=dp) :: surf_eng_R_sol = 0d0
   end type condense_rates_inputs_t
 
   !> Internal-use structure for storing the outputs from the
@@ -157,6 +171,26 @@ module pmc_condense
   !> Internal-use variable for storing the per-particle shell surface
   !> tensions during calls to the ODE solver.
   real(kind=dp), allocatable :: condense_saved_surf_eng_shell(:)
+  !> Internal-use variable for storing whether the organic film of the
+  !> EST treatment dissolves (\c aero_data%%est_solubility_factor is
+  !> positive) during calls to the ODE solver.
+  logical :: condense_do_est_sol = .false.
+  !> Internal-use variables for storing the film-forming species of
+  !> every particle during calls to the ODE solver (see
+  !> condense_est_sol_particle_params()): their number, and for each
+  !> (species, particle) the volume, solubility, kappa and surface
+  !> tension.
+  integer, allocatable :: condense_saved_film_n(:)
+  real(kind=dp), allocatable :: condense_saved_film_vol(:,:)
+  real(kind=dp), allocatable :: condense_saved_film_sol(:,:)
+  real(kind=dp), allocatable :: condense_saved_film_kappa(:,:)
+  real(kind=dp), allocatable :: condense_saved_film_sigma(:,:)
+  !> Internal-use variable for storing the per-particle sums of kappa
+  !> times volume over the dry species during calls to the ODE solver.
+  real(kind=dp), allocatable :: condense_saved_kappa_vol(:)
+  !> Internal-use variable for storing the per-particle dry volumes
+  !> during calls to the ODE solver.
+  real(kind=dp), allocatable :: condense_saved_v_dry(:)
 
   !> Internal-use variable for counting calls to the vector field
   !> subroutine.
@@ -244,6 +278,8 @@ contains
          = (env_state_final%pressure - env_state_initial%pressure) / del_t
     condense_do_est = do_est
     condense_saved_est_delta_min = aero_data%est_delta_min
+    condense_do_est_sol = do_est &
+         .and. (aero_data%est_solubility_factor > 0d0)
 
     ! construct initial state vector from aero_state and env_state
     allocate(condense_saved_kappa(aero_state_n_part(aero_state)))
@@ -253,6 +289,19 @@ contains
        allocate(condense_saved_v_org(aero_state_n_part(aero_state)))
        allocate(condense_saved_surf_eng_core(aero_state_n_part(aero_state)))
        allocate(condense_saved_surf_eng_shell(aero_state_n_part(aero_state)))
+    end if
+    if (condense_do_est_sol) then
+       allocate(condense_saved_film_n(aero_state_n_part(aero_state)))
+       allocate(condense_saved_film_vol(size(AERO_ORGANIC_SPEC_NAME), &
+            aero_state_n_part(aero_state)))
+       allocate(condense_saved_film_sol(size(AERO_ORGANIC_SPEC_NAME), &
+            aero_state_n_part(aero_state)))
+       allocate(condense_saved_film_kappa(size(AERO_ORGANIC_SPEC_NAME), &
+            aero_state_n_part(aero_state)))
+       allocate(condense_saved_film_sigma(size(AERO_ORGANIC_SPEC_NAME), &
+            aero_state_n_part(aero_state)))
+       allocate(condense_saved_kappa_vol(aero_state_n_part(aero_state)))
+       allocate(condense_saved_v_dry(aero_state_n_part(aero_state)))
     end if
     ! work backwards for consistency with the later number
     ! concentration adjustment, which has specific ordering
@@ -278,6 +327,17 @@ contains
                condense_saved_v_org(i_part), &
                condense_saved_surf_eng_core(i_part), &
                condense_saved_surf_eng_shell(i_part))
+       end if
+       if (condense_do_est_sol) then
+          call condense_est_sol_particle_params( &
+               aero_state%apa%particle(i_part), aero_data, &
+               condense_saved_film_n(i_part), &
+               condense_saved_film_vol(:, i_part), &
+               condense_saved_film_sol(:, i_part), &
+               condense_saved_film_kappa(:, i_part), &
+               condense_saved_film_sigma(:, i_part), &
+               condense_saved_kappa_vol(i_part), &
+               condense_saved_v_dry(i_part))
        end if
     end do
     state(aero_state_n_part(aero_state) + 1) = env_state_initial%rel_humid
@@ -374,6 +434,15 @@ contains
        deallocate(condense_saved_v_org)
        deallocate(condense_saved_surf_eng_core)
        deallocate(condense_saved_surf_eng_shell)
+    end if
+    if (condense_do_est_sol) then
+       deallocate(condense_saved_film_n)
+       deallocate(condense_saved_film_vol)
+       deallocate(condense_saved_film_sol)
+       deallocate(condense_saved_film_kappa)
+       deallocate(condense_saved_film_sigma)
+       deallocate(condense_saved_kappa_vol)
+       deallocate(condense_saved_v_dry)
     end if
 
   end subroutine condense_particles
@@ -581,6 +650,237 @@ contains
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
+  !> Compute the per-particle constant parameters of the effective
+  !> surface tension (EST) treatment with an organic film that dissolves
+  !> (see condense_est_sol_eval()).
+  subroutine condense_est_sol_particle_params(aero_particle, aero_data, &
+       n_film, film_vol, film_sol, film_kappa, film_sigma, kappa_vol, v_dry)
+
+    !> Aerosol particle.
+    type(aero_particle_t), intent(in) :: aero_particle
+    !> Aerosol data.
+    type(aero_data_t), intent(in) :: aero_data
+    !> Number of film-forming species of the particle.
+    integer, intent(out) :: n_film
+    !> Volume of each film-forming species (m^3).
+    real(kind=dp), intent(out) :: film_vol(size(AERO_ORGANIC_SPEC_NAME))
+    !> Solubility of each (volume per unit volume of water); 0 for the
+    !> species that do not dissolve.
+    real(kind=dp), intent(out) :: film_sol(size(AERO_ORGANIC_SPEC_NAME))
+    !> Kappa of each (1); 0 for the species that do not dissolve, which
+    !> stay in the sum \c kappa_vol.
+    real(kind=dp), intent(out) :: film_kappa(size(AERO_ORGANIC_SPEC_NAME))
+    !> Surface tension of each (J m^{-2}).
+    real(kind=dp), intent(out) :: film_sigma(size(AERO_ORGANIC_SPEC_NAME))
+    !> Sum of kappa times volume over the dry species (m^3).
+    real(kind=dp), intent(out) :: kappa_vol
+    !> Dry volume of the particle (m^3).
+    real(kind=dp), intent(out) :: v_dry
+
+    logical :: film_dissolves(size(AERO_ORGANIC_SPEC_NAME))
+    real(kind=dp) :: spec_kappa(aero_data_n_spec(aero_data))
+    integer :: i_film, i_spec
+
+    call aero_particle_est_film_species(aero_particle, aero_data, n_film, &
+         film_vol, film_sol, film_kappa, film_sigma, film_dissolves)
+    do i_film = 1,n_film
+       if (.not. film_dissolves(i_film)) then
+          film_sol(i_film) = 0d0
+          film_kappa(i_film) = 0d0
+       end if
+    end do
+    spec_kappa = aero_particle_spec_kappas(aero_data)
+    v_dry = 0d0
+    kappa_vol = 0d0
+    do i_spec = 1,aero_data_n_spec(aero_data)
+       if (i_spec == aero_data%i_water) cycle
+       v_dry = v_dry + aero_particle%vol(i_spec)
+       kappa_vol = kappa_vol + aero_particle%vol(i_spec) * spec_kappa(i_spec)
+    end do
+
+  end subroutine condense_est_sol_particle_params
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  !> Kappa, effective surface tension (EST) \f$\sigma(D)\f$ and the
+  !> combination \f$\mathcal{R}(D) = \sigma(D) - D \sigma'(D)\f$ at the
+  !> wet diameter \c D for an organic film that dissolves in the water of
+  !> the particle, with the derivative of kappa.
+  !!
+  !! As in aero_particle_crit_est_solubility(): of the film-forming
+  !! species \f$i\f$ with the solubility \f$C_i\f$ and the dry volume
+  !! \f$V_i\f$, the volume \f$\min(V_i, C_i V_{\rm w})\f$ is dissolved
+  !! at the water volume \f$V_{\rm w}(D) = \pi D^3 / 6 - V_{\rm dry}\f$
+  !! (Petters and Kreidenweis, 2008, Atmos. Chem. Phys. 8, 6273-6279).
+  !! The undissolved volumes \f$U_i(D) = V_i - C_i V_{\rm w}\f$ (or 0)
+  !! take up no water, so that
+  !! \f[ \kappa(D) = \frac{1}{V_{\rm dry}} \left( \sum_j \kappa_j V_j
+  !!     - \sum_i \kappa_i U_i(D) \right), \f]
+  !! and they form the film of the volume \f$V_\beta(D) = \sum_i
+  !! U_i(D)\f$ and the surface tension \f$\sigma_{\rm shell}(D) = \sum_i
+  !! \sigma_i U_i(D) / V_\beta(D)\f$. The effective surface tension
+  !! follows as in condense_est_surf_eng(), with the core volume
+  !! \f$V_{\rm core}(D) = \pi D^3 / 6 - V_\beta(D)\f$ and the surface
+  !! tension of the core held constant. All of \f$\kappa\f$,
+  !! \f$V_\beta\f$ and \f$\sigma_{\rm shell}\f$ now depend on \f$D\f$:
+  !! with \f$U_i' = - C_i \pi D^2 / 2\f$ for the species that are not
+  !! dissolved completely,
+  !! \f[ \kappa' = - \frac{1}{V_{\rm dry}} \sum_i \kappa_i U_i', \quad
+  !!     V_\beta' = \sum_i U_i', \quad
+  !!     \sigma_{\rm shell}' = \frac{\sum_i \sigma_i U_i'
+  !!     - \sigma_{\rm shell} V_\beta'}{V_\beta}, \f]
+  !! and for partial coverage \f$c = V_\beta / V_\delta\f$,
+  !! \f[ c' = \frac{V_\beta' - c V_\delta'}{V_\delta}, \quad
+  !!     V_\delta' = 4 \pi \delta_{\rm min} (2 r_{\rm core}
+  !!     + \delta_{\rm min}) r_{\rm core}', \quad
+  !!     r_{\rm core}' = \frac{\pi D^2 / 2 - V_\beta'}{4 \pi
+  !!     r_{\rm core}^2}, \f]
+  !! \f[ \sigma' = c' (\sigma_{\rm shell} - \sigma_{\rm core})
+  !!     + c \sigma_{\rm shell}'. \f]
+  !! At full coverage \f$\sigma = \sigma_{\rm shell}\f$ and \f$\sigma' =
+  !! \sigma_{\rm shell}'\f$; without undissolved organic matter \f$\sigma
+  !! = \sigma_{\rm core}\f$ and \f$\sigma' = 0\f$. The derivative of
+  !! kappa enters the derivative of the water activity in
+  !! condense_rates() and condense_equilib_particle().
+  subroutine condense_est_sol_eval(n_film, film_vol, film_sol, film_kappa, &
+       film_sigma, kappa_vol, v_dry, surf_eng_core, delta_min, D, kappa, &
+       dkappa_dD, surf_eng, surf_eng_R)
+
+    !> Number of film-forming species of the particle.
+    integer, intent(in) :: n_film
+    !> Volume of each film-forming species (m^3).
+    real(kind=dp), intent(in) :: film_vol(:)
+    !> Solubility of each (volume per unit volume of water).
+    real(kind=dp), intent(in) :: film_sol(:)
+    !> Kappa of each (1).
+    real(kind=dp), intent(in) :: film_kappa(:)
+    !> Surface tension of each (J m^{-2}).
+    real(kind=dp), intent(in) :: film_sigma(:)
+    !> Sum of kappa times volume over the dry species (m^3).
+    real(kind=dp), intent(in) :: kappa_vol
+    !> Dry volume of the particle (m^3).
+    real(kind=dp), intent(in) :: v_dry
+    !> Surface tension of the core (soluble) phase (J m^{-2}).
+    real(kind=dp), intent(in) :: surf_eng_core
+    !> Minimum thickness of the organic film (m).
+    real(kind=dp), intent(in) :: delta_min
+    !> Wet diameter (m).
+    real(kind=dp), intent(in) :: D
+    !> Kappa parameter at \c D (1).
+    real(kind=dp), intent(out) :: kappa
+    !> Derivative of kappa with respect to \c D (m^{-1}).
+    real(kind=dp), intent(out) :: dkappa_dD
+    !> Effective surface tension \f$\sigma(D)\f$ (J m^{-2}).
+    real(kind=dp), intent(out) :: surf_eng
+    !> Combination \f$\mathcal{R}(D) = \sigma(D) - D \sigma'(D)\f$
+    !> (J m^{-2}).
+    real(kind=dp), intent(out) :: surf_eng_R
+
+    integer :: i_film
+    real(kind=dp) :: v_water, d_v_water, undissolved, d_undissolved
+    real(kind=dp) :: v_film, d_v_film, sum_sigma, d_sum_sigma, kv, d_kv
+    real(kind=dp) :: surf_eng_film, d_surf_eng_film, v_core, d_v_core
+    real(kind=dp) :: r_core, v_delta, d_r_core, d_v_delta, cover, d_cover
+    real(kind=dp) :: d_surf_eng
+
+    v_water = const%pi / 6d0 * D**3 - v_dry
+    if (v_water > 0d0) then
+       d_v_water = const%pi / 2d0 * D**2
+    else
+       v_water = 0d0
+       d_v_water = 0d0
+    end if
+    v_film = 0d0
+    d_v_film = 0d0
+    sum_sigma = 0d0
+    d_sum_sigma = 0d0
+    kv = kappa_vol
+    d_kv = 0d0
+    do i_film = 1,n_film
+       if (film_sol(i_film) * v_water < film_vol(i_film)) then
+          undissolved = film_vol(i_film) - film_sol(i_film) * v_water
+          d_undissolved = - film_sol(i_film) * d_v_water
+       else
+          undissolved = 0d0
+          d_undissolved = 0d0
+       end if
+       v_film = v_film + undissolved
+       d_v_film = d_v_film + d_undissolved
+       sum_sigma = sum_sigma + film_sigma(i_film) * undissolved
+       d_sum_sigma = d_sum_sigma + film_sigma(i_film) * d_undissolved
+       kv = kv - film_kappa(i_film) * undissolved
+       d_kv = d_kv - film_kappa(i_film) * d_undissolved
+    end do
+    kappa = kv / v_dry
+    dkappa_dD = d_kv / v_dry
+
+    if (v_film <= 0d0) then
+       ! no undissolved organic matter: constant core surface tension
+       surf_eng = surf_eng_core
+       surf_eng_R = surf_eng_core
+       return
+    end if
+    surf_eng_film = sum_sigma / v_film
+    d_surf_eng_film = (d_sum_sigma - surf_eng_film * d_v_film) / v_film
+
+    v_core = const%pi / 6d0 * D**3 - v_film
+    d_v_core = const%pi / 2d0 * D**2 - d_v_film
+    if (v_core > 0d0) then
+       r_core = (3d0 * v_core / (4d0 * const%pi))**(1d0 / 3d0)
+       v_delta = 4d0 * const%pi / 3d0 &
+            * ((r_core + delta_min)**3 - r_core**3)
+    else
+       ! particle is all organic at this diameter: fully covered
+       r_core = 0d0
+       v_delta = 0d0
+    end if
+
+    if (v_film >= v_delta) then
+       ! full coverage: surface tension of the film
+       surf_eng = surf_eng_film
+       d_surf_eng = d_surf_eng_film
+    else
+       ! partial coverage
+       cover = v_film / v_delta
+       d_r_core = d_v_core / (4d0 * const%pi * r_core**2)
+       d_v_delta = 4d0 * const%pi * delta_min &
+            * (2d0 * r_core + delta_min) * d_r_core
+       d_cover = (d_v_film - cover * d_v_delta) / v_delta
+       surf_eng = surf_eng_core + cover * (surf_eng_film - surf_eng_core)
+       d_surf_eng = d_cover * (surf_eng_film - surf_eng_core) &
+            + cover * d_surf_eng_film
+    end if
+    surf_eng_R = surf_eng - D * d_surf_eng
+
+  end subroutine condense_est_sol_eval
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  !> Set the inputs of condense_rates() for particle \c i_part that the
+  !> dissolving organic film changes: kappa and its derivative, and the
+  !> effective surface tension. \c inputs%D must be set.
+  subroutine condense_est_sol_inputs(i_part, inputs)
+
+    !> Index of the particle.
+    integer, intent(in) :: i_part
+    !> Inputs to rates.
+    type(condense_rates_inputs_t), intent(inout) :: inputs
+
+    inputs%est_sol = .true.
+    call condense_est_sol_eval(condense_saved_film_n(i_part), &
+         condense_saved_film_vol(:, i_part), &
+         condense_saved_film_sol(:, i_part), &
+         condense_saved_film_kappa(:, i_part), &
+         condense_saved_film_sigma(:, i_part), &
+         condense_saved_kappa_vol(i_part), condense_saved_v_dry(i_part), &
+         condense_saved_surf_eng_core(i_part), condense_saved_est_delta_min, &
+         inputs%D, inputs%kappa, inputs%dkappa_dD, inputs%surf_eng_sol, &
+         inputs%surf_eng_R_sol)
+
+  end subroutine condense_est_sol_inputs
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
   !> Compute the rate of change of particle diameter and relative
   !> humidity for a single particle, together with the derivatives of
   !> the rates with respect to the input variables.
@@ -668,6 +968,13 @@ contains
          / (inputs%D**3 + (inputs%kappa - 1d0) * inputs%D_dry**3)
     daw_dD = 3d0 * inputs%D**2 * inputs%kappa * inputs%D_dry**3 &
          / (inputs%D**3 + (inputs%kappa - 1d0) * inputs%D_dry**3)**2
+    if (inputs%est_sol) then
+       ! kappa depends on the diameter if the organic film dissolves:
+       ! add (d a_w / d kappa) (d kappa / d D)
+       daw_dD = daw_dD - (inputs%D**3 - inputs%D_dry**3) * inputs%D_dry**3 &
+            / (inputs%D**3 + (inputs%kappa - 1d0) * inputs%D_dry**3)**2 &
+            * inputs%dkappa_dD
+    end if
 
     ! Kelvin term value and derivative factor. With the effective
     ! surface tension (EST), X / D_i is replaced by
@@ -679,9 +986,14 @@ contains
     ! X / D_i^2.
     if (condense_do_est) then
        A_k = 4d0 * M_w / (const%univ_gas_const * inputs%T * rho_w)
-       call condense_est_surf_eng(inputs%D, inputs%v_org, &
-            inputs%surf_eng_core, inputs%surf_eng_shell, &
-            condense_saved_est_delta_min, sigma_est, R_est)
+       if (inputs%est_sol) then
+          sigma_est = inputs%surf_eng_sol
+          R_est = inputs%surf_eng_R_sol
+       else
+          call condense_est_surf_eng(inputs%D, inputs%v_org, &
+               inputs%surf_eng_core, inputs%surf_eng_shell, &
+               condense_saved_est_delta_min, sigma_est, R_est)
+       end if
        kelvin_arg = A_k * sigma_est / inputs%D
        kelvin_fac = A_k * R_est / inputs%D**2
     else
@@ -792,6 +1104,7 @@ contains
           inputs%surf_eng_core = const%water_surf_eng
           inputs%surf_eng_shell = const%water_surf_eng
        end if
+       if (condense_do_est_sol) call condense_est_sol_inputs(i_part, inputs)
        call condense_rates(inputs, outputs)
        state_dot(i_part) = outputs%Ddot
        Hdot = Hdot + outputs%Hdot_i
@@ -860,6 +1173,7 @@ contains
           inputs%surf_eng_core = const%water_surf_eng
           inputs%surf_eng_shell = const%water_surf_eng
        end if
+       if (condense_do_est_sol) call condense_est_sol_inputs(i_part, inputs)
        call condense_rates(inputs, outputs)
        dDdot_dD(i_part) = outputs%dDdot_dD
        dDdot_dH(i_part) = outputs%dDdot_dH
@@ -970,6 +1284,13 @@ contains
     real(kind=dp) :: A_k, v_org, surf_eng_core, surf_eng_shell
     real(kind=dp) :: sigma_est, R_est, kelvin_arg, kelvin_fac
     integer :: newton_step
+    logical :: do_est_sol
+    integer :: n_film
+    real(kind=dp) :: film_vol(size(AERO_ORGANIC_SPEC_NAME)), &
+         film_sol(size(AERO_ORGANIC_SPEC_NAME)), &
+         film_kappa(size(AERO_ORGANIC_SPEC_NAME)), &
+         film_sigma(size(AERO_ORGANIC_SPEC_NAME))
+    real(kind=dp) :: kappa_vol, v_dry, dkappa_dD
 
     X = 4d0 * const%water_molec_weight * const%water_surf_eng &
          / (const%univ_gas_const * env_state%temp &
@@ -987,15 +1308,34 @@ contains
             aero_particle_diameter(aero_particle, aero_data), &
             v_org, surf_eng_core, surf_eng_shell)
     end if
+    ! the organic film dissolves: kappa and the surface tension depend
+    ! on the diameter (condense_est_sol_eval()). If the dissolution gives
+    ! more than one equilibrium, the iteration from the dry diameter
+    ! takes the one with the least water.
+    do_est_sol = do_est .and. (aero_data%est_solubility_factor > 0d0)
+    dkappa_dD = 0d0
+    if (do_est_sol) then
+       call condense_est_sol_particle_params(aero_particle, aero_data, &
+            n_film, film_vol, film_sol, film_kappa, film_sigma, kappa_vol, &
+            v_dry)
+    end if
 
     D = D_dry
     g = 0d0
     dg_dD = 1d0
     do newton_step = 1,20
        D = D - g / dg_dD
+       if (do_est_sol) then
+          call condense_est_sol_eval(n_film, film_vol, film_sol, &
+               film_kappa, film_sigma, kappa_vol, v_dry, surf_eng_core, &
+               aero_data%est_delta_min, D, kappa, dkappa_dD, sigma_est, &
+               R_est)
+       end if
        a_w = (D**3 - D_dry**3) / (D**3 + (kappa - 1d0) * D_dry**3)
        daw_dD = 3d0 * D**2 * kappa * D_dry**3 &
-            / (D**3 + (kappa - 1d0) * D_dry**3)**2
+            / (D**3 + (kappa - 1d0) * D_dry**3)**2 &
+            - (D**3 - D_dry**3) * D_dry**3 &
+            / (D**3 + (kappa - 1d0) * D_dry**3)**2 * dkappa_dD
        ! Kelvin term of eqs. (66) and (67) of doc/condense.tex. With
        ! the effective surface tension (EST), X / D is replaced by
        ! \mathcal{K}_i(D) = A_\kappa \sigma(D) / D and the factor
@@ -1003,8 +1343,10 @@ contains
        ! eqs. \c eq:gi_new and \c eq:dgdD_new). This must use the same
        ! sigma(D) routine as the growth function in condense_rates().
        if (do_est) then
-          call condense_est_surf_eng(D, v_org, surf_eng_core, &
-               surf_eng_shell, aero_data%est_delta_min, sigma_est, R_est)
+          if (.not. do_est_sol) then
+             call condense_est_surf_eng(D, v_org, surf_eng_core, &
+                  surf_eng_shell, aero_data%est_delta_min, sigma_est, R_est)
+          end if
           kelvin_arg = A_k * sigma_est / D
           kelvin_fac = A_k * R_est / D**2
        else
