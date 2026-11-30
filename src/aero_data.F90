@@ -44,8 +44,8 @@ module pmc_aero_data
   !!
   !! These are MSA, the primary organic carbon OC, and the organic
   !! aerosol species of CRACMM3 (CMAQ 6.0) in MOSAIC, together with the
-  !! semivolatile products of the ozonolysis of the pinenes AMT3 to AMT6
-  !! (generated list).
+  !! semivolatile products of the pinenes AMT3 to AMT6 (from the
+  !! ozonolysis and from the peroxy radical + HO2; generated list).
   character(len=AERO_NAME_LEN), parameter :: AERO_ORGANIC_SPEC_NAME(37) = &
        [character(len=AERO_NAME_LEN) :: &
        "MSA",         "OC",          "AHOM",        "AELHOM", &
@@ -498,8 +498,8 @@ contains
     ! the nonvolatile inorganic and primary species, and the nonvolatile
     ! organic species. The organic species are those of CRACMM3
     ! (CMAQ 6.0) and AMT3 to AMT6, the semivolatile products of the
-    ! ozonolysis of the pinenes of the AERO7 aerosol of CMAQ (generated
-    ! list).
+    ! pinenes of the AERO7 aerosol of CMAQ (here from the ozonolysis and
+    ! from the peroxy radical + HO2; generated list).
     integer, parameter :: n_mosaic_spec = 46
     character(AERO_NAME_LEN), parameter, dimension(n_mosaic_spec) :: &
          mosaic_spec_name = [character(len=AERO_NAME_LEN) :: &

@@ -413,9 +413,9 @@ ZHANG_U_STAR_NIGHT = 0.3                 # m/s
 # large (Hodzic et al., 2014; Knote et al., 2015). CMAQ deposits these
 # vapors too, but not VHOM and VELHOM (GC_cracmm3 namelist of CMAQ 6.0);
 # the alkane-like vapors are hardly soluble and are not deposited here.
-# SVMT3 to SVMT6, the vapors of the semivolatile ozonolysis products of
-# the pinenes, are not species of CRACMM3; CMAQ deposits them in its
-# AERO7 aerosol (NR_cb6r5_ae7_aq namelist)
+# SVMT3 to SVMT6, the vapors of the semivolatile products of the
+# pinenes, are not species of CRACMM3; CMAQ deposits them in its AERO7
+# aerosol (NR_cb6r5_ae7_aq namelist)
 VAPOR_VD_DAY = 2.5
 DEPOSITED_VAPORS = ["VOP3", "VROCN2OXY2", "VROCN2OXY4", "VROCN2OXY8",
                     "VROCN1OXY1", "VROCN1OXY3", "VROCN1OXY6", "VROCP0OXY2",
