@@ -45,8 +45,10 @@ module pmc_aero_data
   !! These are MSA, the primary organic carbon OC, and the organic
   !! aerosol species of CRACMM3 (CMAQ 6.0) in MOSAIC, together with the
   !! semivolatile products of the pinenes AMT3 to AMT6 (from the
-  !! ozonolysis and from the peroxy radical + HO2; generated list).
-  character(len=AERO_NAME_LEN), parameter :: AERO_ORGANIC_SPEC_NAME(37) = &
+  !! ozonolysis and from the peroxy radical + HO2) and the nitrates of
+  !! beta-pinene + NO3 with their hydrolysis product (AMTNO3, AMTNO3H,
+  !! AMTHYD; generated list).
+  character(len=AERO_NAME_LEN), parameter :: AERO_ORGANIC_SPEC_NAME(40) = &
        [character(len=AERO_NAME_LEN) :: &
        "MSA",         "OC",          "AHOM",        "AELHOM", &
        "AOP3",        "AROCN2ALK",   "AROCN1ALK",   "AROCP0ALK", &
@@ -55,9 +57,9 @@ module pmc_aero_data
        "AROCN1OXY6",  "AROCP0OXY2",  "AROCP0OXY4",  "AROCP1OXY1", &
        "AROCP1OXY3",  "AROCP2OXY2",  "AROCP3OXY2",  "ATRPN", &
        "AHONIT",      "AMTN1",       "AMT3",        "AMT4", &
-       "AMT5",        "AMT6",        "AISO3NOS",    "AISO3OS", &
-       "AORGC",       "ASOAT",       "AISO4",       "AISO5", &
-       "AGLYOLIG"]
+       "AMT5",        "AMT6",        "AMTNO3",      "AMTNO3H", &
+       "AISO3NOS",    "AISO3OS",     "AORGC",       "ASOAT", &
+       "AISO4",       "AISO5",       "AGLYOLIG",    "AMTHYD"]
 
   !> Aerosol material properties and associated data.
   !!
@@ -497,10 +499,12 @@ contains
     ! inorganic semivolatile species, the semivolatile organic species,
     ! the nonvolatile inorganic and primary species, and the nonvolatile
     ! organic species. The organic species are those of CRACMM3
-    ! (CMAQ 6.0) and AMT3 to AMT6, the semivolatile products of the
-    ! pinenes of the AERO7 aerosol of CMAQ (here from the ozonolysis and
-    ! from the peroxy radical + HO2; generated list).
-    integer, parameter :: n_mosaic_spec = 46
+    ! (CMAQ 6.0) and, from the AERO7 aerosol of CMAQ, AMT3 to AMT6, the
+    ! semivolatile products of the pinenes (here from the ozonolysis and
+    ! from the peroxy radical + HO2), and the nitrate of beta-pinene +
+    ! NO3 (AMTNO3, which does not hydrolyze here, AMTNO3H, which does,
+    ! and the hydrolysis product AMTHYD; generated list).
+    integer, parameter :: n_mosaic_spec = 49
     character(AERO_NAME_LEN), parameter, dimension(n_mosaic_spec) :: &
          mosaic_spec_name = [character(len=AERO_NAME_LEN) :: &
          "SO4",         "NO3",         "Cl",          "NH4", &
@@ -511,10 +515,11 @@ contains
          "AROCP0OXY2",  "AROCP0OXY4",  "AROCP1OXY1",  "AROCP1OXY3", &
          "AROCP2OXY2",  "AROCP3OXY2",  "ATRPN",       "AHONIT", &
          "AMTN1",       "AMT3",        "AMT4",        "AMT5", &
-         "AMT6",        "CO3",         "Na",          "Ca", &
-         "OIN",         "OC",          "BC",          "AISO3NOS", &
-         "AISO3OS",     "AORGC",       "ASOAT",       "AISO4", &
-         "AISO5",       "AGLYOLIG"]
+         "AMT6",        "AMTNO3",      "AMTNO3H",     "CO3", &
+         "Na",          "Ca",          "OIN",         "OC", &
+         "BC",          "AISO3NOS",    "AISO3OS",     "AORGC", &
+         "ASOAT",       "AISO4",       "AISO5",       "AGLYOLIG", &
+         "AMTHYD"]
 
     integer :: i_spec, i_mosaic_spec, i
 

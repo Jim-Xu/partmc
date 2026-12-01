@@ -304,15 +304,15 @@ DRYDEP_PARAMS = [("z_ref", 20.0), ("u_mean", None), ("z_rough", 1.15),
 # IPX (dihydroxy dihydroperoxides) and ROOH (the other hydroperoxides;
 # measured 0.8 to 4.1) like the hydroxy hydroperoxides, RCOOH like
 # formic acid, INALD (nitrooxy aldehydes) like the hydroxy nitrates, the
-# monoterpene nitrates VTRPN and VHONIT and the terpene hydroxy
-# hydroperoxides OPB like the measured monoterpene nitrooxy
+# monoterpene nitrates VTRPN, VHONIT, MTNO3 and MTNO3H and the terpene
+# hydroxy hydroperoxides OPB like the measured monoterpene nitrooxy
 # hydroperoxides 0.8, and N2O5, which hydrolyses on wet surfaces, like
 # nitric acid
 GAS_VD_DAY = {"HNO3": 3.8, "H2O2": 5.2, "ISPX": 2.5, "ISHP": 2.5,
               "IEPOX": 2.5, "IPX": 2.5, "ROOH": 2.5, "HPLD": 2.4,
               "HCOOH": 1.0, "RCOOH": 1.0, "ONIT": 1.5, "ISON": 1.5,
-              "INALD": 1.5, "VTRPN": 0.8, "VHONIT": 0.8, "OPB": 0.8,
-              "N2O5": 3.8}
+              "INALD": 1.5, "VTRPN": 0.8, "VHONIT": 0.8, "MTNO3": 0.8,
+              "MTNO3H": 0.8, "OPB": 0.8, "N2O5": 3.8}
 # the other gases that CMAQ deposits (GC and NR namelists of CRACMM3 in
 # CMAQ 6.0): daytime velocities (cm/s) of the parameterization of Zhang
 # et al. (2003) for its land use category 25 (mixed wood forests). Its

@@ -12,6 +12,6 @@ mkdir -p out
 ../../partmc run_part.spec
 ../../extract_gas out/hpld_photolysis_0001
 
-# HPLD (column 161) against the exponential decay at 0.055 times the
+# HPLD (column 164) against the exponential decay at 0.055 times the
 # photolysis frequency of NO2
-../../numeric_diff --by col --min-col 161 --max-col 161 --rel-tol 1e-4 ref_hpld_photolysis_gas.txt out/hpld_photolysis_0001_gas.txt
+../../numeric_diff --by col --min-col 164 --max-col 164 --rel-tol 1e-4 ref_hpld_photolysis_gas.txt out/hpld_photolysis_0001_gas.txt
