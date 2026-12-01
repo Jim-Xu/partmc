@@ -87,6 +87,32 @@ program process
   !> (those missing from the aerosol data are skipped).
   character(len=AERO_NAME_LEN), parameter :: SALT_SPEC(5) = [ &
        character(len=AERO_NAME_LEN) :: "SO4", "NO3", "NH4", "Cl", "Na"]
+  !> Number of alternative relations for the separation relative
+  !> humidity.
+  integer, parameter :: N_SRH_VAR = 3
+  !> Names of the alternative relations in the output variables.
+  character(len=13), parameter :: SRH_VAR_NAME(N_SRH_VAR) = [ &
+       character(len=13) :: "srh_lo", "srh_hi", "srh_bisulfate"]
+  !> Coefficients a and b of the alternative relations, SRH = 1 / (1 +
+  !> exp(a OM/OC - b)); they show how far the diagnosed phase separation
+  !> (see llps_ccn below) depends on the relation, which has 7.7 and
+  !> 15.8. That relation is the fit of You et al. (2013, Table 3) to
+  !> their experiments with ammonium sulfate, SRH = 1 / (1 + exp((O:C -
+  !> 0.68) / 0.10)), with O:C = 0.77 OM/OC - 0.90. Each of the 23
+  !> organic compounds of these experiments gives one point (Table 2;
+  !> SRH 0 where no separation was observed, as in the paper), and
+  !> between O:C 0.5 and 0.8 they scatter from 0 to 0.95. A least-squares
+  !> fit of the same function to them gives the midpoint 0.69 with a
+  !> standard error of 0.04 and the width 0.10. srh_lo and srh_hi are
+  !> the relation with the midpoint one standard error lower and higher,
+  !> at O:C 0.64 and 0.72. srh_bisulfate is the fit of You et al. to
+  !> their experiments with ammonium bisulfate, midpoint 0.57 and width
+  !> 0.14; ammonium sulfate has the highest SRH of the four salts of
+  !> that paper, so that its relation gives the most frequent separation
+  !> (Pye et al., 2017).
+  real(kind=dp), parameter :: SRH_VAR_A(N_SRH_VAR) = [7.7d0, 7.7d0, 5.5d0]
+  real(kind=dp), parameter :: SRH_VAR_B(N_SRH_VAR) = [15.4d0, 16.2d0, &
+       10.5d0]
   !> Number of internal mixtures.
   integer, parameter :: N_MIX = 2
   !> Names of the internal mixtures in the output variables: all
@@ -144,6 +170,8 @@ program process
        scs_sol(:)
   logical, allocatable :: is_mixed(:), is_separated(:)
   real(kind=dp) :: tot_org_part_mass_conc
+  integer :: i_var
+  real(kind=dp) :: var_llps_num_conc
   integer :: i_ss
   real(kind=dp) :: crit_diam, ccn_kappa, sol_factor
   type(aero_state_t) :: mixed_aero_state
@@ -183,7 +211,8 @@ program process
        stats_ccn_crit_diam(N_SS), stats_ccn_kappa(N_SS), &
        stats_ccn_est_crit_diam(N_SS), stats_ccn_est_kappa(N_SS), &
        stats_ccn_sol_conc(N_SS), stats_ccn_sol_crit_diam(N_SS), &
-       stats_ccn_sol_kappa(N_SS), stats_mix_ccn_sol_conc(N_SS, N_MIX)
+       stats_ccn_sol_kappa(N_SS), stats_mix_ccn_sol_conc(N_SS, N_MIX), &
+       stats_var_llps_num_frac(N_SRH_VAR)
   type(stats_2d_t) :: stats_diam_o_c_dist, stats_diam_sec_frac_dist, &
        stats_diam_srh_dist, stats_diam_sc_dist, stats_diam_sc_est_dist, &
        stats_diam_kappa_dist, stats_entry_srh_dist
@@ -425,6 +454,26 @@ program process
         else
            call stats_1d_add_entry(stats_llps_org_frac, 0d0, i_index)
         end if
+        ! number fraction of the separated particles with the alternative
+        ! relations for the separation relative humidity
+        do i_var = 1,N_SRH_VAR
+           var_llps_num_conc = 0d0
+           do i_part = 1,aero_state_n_part(aero_state)
+              if (.not. is_mixed(i_part)) cycle
+              if (env_state%rel_humid < 1d0 / (1d0 + exp(SRH_VAR_A(i_var) &
+                   * org_masses(i_part) / org_carbon_masses(i_part) &
+                   - SRH_VAR_B(i_var)))) then
+                 var_llps_num_conc = var_llps_num_conc + num_concs(i_part)
+              end if
+           end do
+           if (tot_num_conc > 0d0) then
+              call stats_1d_add_entry(stats_var_llps_num_frac(i_var), &
+                   var_llps_num_conc / tot_num_conc, i_index)
+           else
+              call stats_1d_add_entry(stats_var_llps_num_frac(i_var), 0d0, &
+                   i_index)
+           end if
+        end do
         diam_srh_dist = bin_grid_histogram_2d(diam_grid, dry_diameters, &
              srh_grid, srhs, merge(num_concs, 0d0, is_mixed))
         call stats_2d_add(stats_diam_srh_dist, diam_srh_dist)
@@ -728,6 +777,11 @@ program process
        dim_name="time", unit="1")
   call stats_1d_output_netcdf(stats_llps_org_frac, ncid, &
        "llps_org_mass_frac", dim_name="time", unit="1")
+  do i_var = 1,N_SRH_VAR
+     call stats_1d_output_netcdf(stats_var_llps_num_frac(i_var), ncid, &
+          "llps_num_frac_" // trim(SRH_VAR_NAME(i_var)), dim_name="time", &
+          unit="1")
+  end do
   do i_ss = 1,N_SS
      call stats_1d_output_netcdf(stats_ccn_conc(i_ss), ncid, &
           "ccn_conc_" // CCN_SS_NAME(i_ss), dim_name="time", unit="m^{-3}")
