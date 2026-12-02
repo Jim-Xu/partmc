@@ -25,8 +25,14 @@ API + O3 of CRACMM3 (Skipper et al., 2024, Atmos. Chem. Phys. 24, 12903,
 Table S1), which forms 0.30 peroxy radicals and no pinonaldehyde; 0.0012 of
 them as the radical APIP2 that forms the highly oxygenated molecules (Jokinen
 et al., 2015, Proc. Natl. Acad. Sci. USA 112, 7123); and the semivolatile
-products SVMT3 to SVMT6 of the ozonolysis of alpha-pinene (Saha and Grieshop,
-2016, Environ. Sci. Technol. 50, 5740) times SV_FACTOR.
+products SVMT3 to SVMT6 after Pathak et al. (2008, Environ. Sci. Technol. 42,
+5081). That paper gives mass yields of four products with saturation
+concentrations of 1, 10, 100 and 1000 ug m-3, those of SVMT3 to SVMT6, for
+an aerosol density of 1 g cm-3; they are multiplied by the density of the
+organic species here, 1.4 g cm-3. Its experiments had an OH scavenger that
+forms HO2, and APIP1 + HO2 forms the semivolatile products of alpha-pinene
++ O3 (Saha and Grieshop, 2016, Environ. Sci. Technol. 50, 5740), so the
+reaction itself forms the difference.
 """
 import math
 
@@ -35,12 +41,20 @@ T_MAX, T_OUT = 3600.0, 600.0          # s (run_part.spec)
 O3_0, BPIN_0 = 100.0, 1.0             # ppb (gas_init.dat)
 K_BOLTZMANN = 1.380649e-23            # J K-1
 T_MAX_2, T_OUT_2 = 30.0, 10.0         # s (run_part_products.spec)
-# molar yields of the semivolatile products of alpha-pinene + O3 and the share
-# of them that beta-pinene + O3 forms
+# mass yields of the semivolatile products of beta-pinene + O3 for an aerosol
+# density of 1 g cm-3 (Pathak et al., 2008, Table 2), the density of the
+# organic species (g cm-3), the molecular weights of the species and of the
+# pinenes (g mol-1), and the molar yields of the semivolatile products of
+# alpha-pinene + O3, which APIP1 + HO2 forms as well
+SV_BETA = {'SVMT3': 0.045, 'SVMT4': 0.034, 'SVMT5': 0.090, 'SVMT6': 0.300}
+DENSITY = 1.4
+SV_MW = {'SVMT3': 186.0, 'SVMT4': 184.0, 'SVMT5': 170.0, 'SVMT6': 168.0}
+MW_PINENE = 136.24
 SV_ALPHA = {'SVMT3': 0.0234, 'SVMT4': 0.0763, 'SVMT5': 0.1146, 'SVMT6': 0.2311}
-SV_FACTOR = 0.6
-YIELD = {s: round(SV_FACTOR * y, 4) for s, y in SV_ALPHA.items()}
-YIELD.update({'APIP1': 0.2988, 'APIP2': 0.0012})
+APIP1, APIP2 = 0.2988, 0.0012
+YIELD = {s: round(DENSITY * SV_BETA[s] * MW_PINENE / SV_MW[s] - APIP1 * SV_ALPHA[s], 4) for s in SV_BETA}
+assert YIELD == {'SVMT3': 0.0392, 'SVMT4': 0.0124, 'SVMT5': 0.0667, 'SVMT6': 0.2715}
+YIELD.update({'APIP1': APIP1, 'APIP2': APIP2})
 
 def main():
     species = [l.split()[0] for l in open('gas_data.dat') if l.strip() and not l.startswith('#')]
