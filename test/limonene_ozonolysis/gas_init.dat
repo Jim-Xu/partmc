@@ -1,0 +1,4 @@
+# species    initial mixing ratio (ppb)
+O3   1000.0
+LIM  1.0e-3
+CO   1.0e7
