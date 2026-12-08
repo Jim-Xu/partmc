@@ -94,6 +94,11 @@ CASE = {
     "n_part": 1000,
     "n_repeat": 3,
     "rand_init": 7,
+    # factor on the organic gases of intermediate volatility of the
+    # sources other than traffic in the urban increment (see
+    # OTHER_IVOC_PER_TRAFFIC_IVOC below); 0 leaves those of the traffic
+    # alone, as before 2026-12-08
+    "other_ivoc_scale": 1.0,
 }
 
 CASES = {
@@ -109,6 +114,8 @@ CASES = {
     # gas deposition velocities of Zhang et al. (2003) at their typical
     # values (20 C, RH 75%) all day
     "urban_forest_vdtyp": {"vd_response": False},
+    # organic gases of intermediate volatility of the traffic only
+    "urban_forest_trafficivoc": {"other_ivoc_scale": 0.0},
 }
 
 ######################################################################
@@ -178,6 +185,19 @@ URBAN_DERIVED = [("SOATOL", "TOL", 1.0), ("SOAXYL", "XYL", 0.998),
 IVOC_PER_NMOG = [("VROCP3ALK", 0.0032), ("VROCP4ALK", 0.0034),
                  ("VROCP5ALK", 0.0019), ("VROCP6ALK", 0.0064),
                  ("VROCP5ARO", 0.0060), ("VROCP6ARO", 0.0253)]
+# organic gases of intermediate volatility of the sources other than
+# traffic (volatile chemical products and others), which the ratios of
+# the traffic do not include: at Pasadena in 2010 CMAQ with the
+# profiles above for all mobile sources had 43% of the hydrocarbon-like
+# gases of intermediate volatility that Zhao et al. (2014) measured
+# (2.7 of 6.3 ug m^{-3}; Lu et al., 2020). Lu et al. add those of the
+# other sources as alkane-like species with equal masses in the four
+# volatility bins; their case that reproduces the measurement has 4.9
+# ug m^{-3} of them at Pasadena, 1.8 times those of the mobile
+# sources. Here: the mass of the species of the traffic above times
+# this ratio, in equal parts on the four species
+OTHER_IVOC_PER_TRAFFIC_IVOC = 1.8
+OTHER_IVOC_SPECIES = ["VROCP3ALK", "VROCP4ALK", "VROCP5ALK", "VROCP6ALK"]
 NMOG_MOLEC_WEIGHT = {"PAR": 14.0, "OLET": 42.1, "OLEI": 56.1, "ETH": 28.0,
                      "TOL": 92.1, "XYL": 106.2, "HCHO": 30.0, "ALD2": 44.0,
                      "AONE": 58.1, "CH3OH": 32.0, "ANOL": 46.1}
@@ -819,6 +839,12 @@ def main(name):
     for (k, frac) in IVOC_PER_NMOG:
         mw = VAPOR_MOLEC_WEIGHT.get(k, aero_data.get("A" + k[1:], (0, 0))[1])
         ratio[k] = frac * nmog / mw
+    other_ivoc = (case["other_ivoc_scale"] * OTHER_IVOC_PER_TRAFFIC_IVOC
+                  * sum(frac for (k, frac) in IVOC_PER_NMOG) * nmog
+                  / len(OTHER_IVOC_SPECIES))              # g per mol of CO
+    for k in OTHER_IVOC_SPECIES:
+        mw = VAPOR_MOLEC_WEIGHT.get(k, aero_data.get("A" + k[1:], (0, 0))[1])
+        ratio[k] += other_ivoc / mw
     for (k, r) in ratio.items():
         gas[k] = gas.get(k, 0.0) + r * dco
     gas["CO"] = REGIONAL_GAS["CO"] + dco
